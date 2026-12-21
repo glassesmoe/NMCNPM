@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi" class="auth-pending">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hồ sơ cá nhân – TaskManager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="profile">
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="scrim"></div>
+  <header class="topbar" id="topbar"></header>
+
+  <main class="main">
+    <div class="profile-hero">
+      <span class="avatar xl" id="pfAvatar">…</span>
+      <div>
+        <h1 id="pfName">…</h1>
+        <p class="muted" id="pfEmail"></p>
+        <div class="pf-badges" id="pfBadges"></div>
+      </div>
+    </div>
+
+    <section class="stats cols-4">
+      <div class="stat"><div class="stat-top"><span class="stat-label">Dự án tham gia</span><span class="stat-icon"><span class="ic" data-icon="folder"></span></span></div><div class="stat-value" id="pfProjects">0</div></div>
+      <div class="stat"><div class="stat-top"><span class="stat-label">Trưởng nhóm</span><span class="stat-icon"><span class="ic" data-icon="target"></span></span></div><div class="stat-value" id="pfLeader">0</div></div>
+      <div class="stat"><div class="stat-top"><span class="stat-label">Thành viên</span><span class="stat-icon blue"><span class="ic" data-icon="kanban"></span></span></div><div class="stat-value" id="pfMember">0</div></div>
+      <div class="stat"><div class="stat-top"><span class="stat-label">Người xem</span><span class="stat-icon pink"><span class="ic" data-icon="eye"></span></span></div><div class="stat-value" id="pfViewer">0</div></div>
+    </section>
+
+    <section class="grid-2">
+      <form class="card card-pad" id="nameForm">
+        <h2 class="h2s">Thông tin cá nhân</h2>
+        <p class="muted small-text">Tên hiển thị xuất hiện trên công việc, bình luận và thông báo.</p>
+        <div class="field"><label for="pfNameInput">Họ và tên</label><input id="pfNameInput" maxlength="60" required></div>
+        <div class="field"><label>Email</label><input id="pfEmailInput" disabled></div>
+        <div class="verify-row" id="verifyRow"></div>
+        <button class="btn btn-primary" type="submit">Lưu thay đổi</button>
+      </form>
+
+      <form class="card card-pad" id="pwForm" novalidate>
+        <h2 class="h2s">Đổi mật khẩu</h2>
+        <p class="muted small-text">Nhập mật khẩu hiện tại để xác nhận. Mật khẩu mới cần ít nhất 8 ký tự, có chữ hoa, chữ thường và số.</p>
+        <div class="field"><label for="pwCur">Mật khẩu hiện tại</label><input id="pwCur" type="password" autocomplete="current-password"></div>
+        <div class="field"><label for="pwNew">Mật khẩu mới</label><input id="pwNew" type="password" autocomplete="new-password"></div>
+        <div class="field"><label for="pwNew2">Nhập lại mật khẩu mới</label><input id="pwNew2" type="password" autocomplete="new-password"></div>
+        <p class="field-error" id="pwErr" hidden></p>
+        <button class="btn btn-primary" type="submit">Đổi mật khẩu</button>
+      </form>
+    </section>
+  </main>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/app.js"></script>
+<script type="module" src="assets/js/profile.js"></script>
+</body>
+</html>

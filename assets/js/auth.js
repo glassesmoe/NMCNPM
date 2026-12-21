@@ -5,7 +5,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   updateProfile, sendPasswordResetEmail, sendEmailVerification, signOut,
-  setPersistence, browserLocalPersistence, browserSessionPersistence
+  setPersistence, browserLocalPersistence, browserSessionPersistence,
+  EmailAuthProvider, reauthenticateWithCredential, updatePassword
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { firebaseConfig, ADMIN_EMAILS } from "./firebase-config.js";
 
@@ -39,6 +40,7 @@ const MESSAGES = {
   "auth/email-already-in-use": "Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.",
   "auth/weak-password": "Mật khẩu quá yếu – cần ít nhất 6 ký tự.",
   "auth/password-does-not-meet-requirements": "Mật khẩu chưa đáp ứng yêu cầu bảo mật.",
+  "auth/requires-recent-login": "Vui lòng đăng nhập lại rồi thử lại.",
   "auth/too-many-requests": "Bạn thử quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.",
   "auth/network-request-failed": "Không kết nối được máy chủ. Kiểm tra mạng và thử lại.",
   "auth/operation-not-allowed": "Đăng nhập bằng Email/Mật khẩu chưa được bật trong Firebase.",
@@ -68,6 +70,15 @@ export async function register(name, email, password) {
   try { await sendEmailVerification(cred.user); } catch (_) { /* không chặn đăng ký */ }
   return cred.user;
 }
+
+/* ---------- Hồ sơ ---------- */
+export async function changeDisplayName(user, name) { await updateProfile(user, { displayName: name.trim() }); }
+export async function changePassword(user, currentPw, newPw) {
+  const cred = EmailAuthProvider.credential(user.email, currentPw);
+  await reauthenticateWithCredential(user, cred);
+  await updatePassword(user, newPw);
+}
+export const resendVerification = (user) => sendEmailVerification(user);
 
 export function resetPassword(email) { return sendPasswordResetEmail(need(), email.trim()); }
 

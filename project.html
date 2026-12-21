@@ -54,7 +54,10 @@
         <div class="tabs" role="tablist">
           <button class="tab active" data-tab="tKanban">Kanban</button>
           <button class="tab" data-tab="tList">Danh sách</button>
+          <button class="tab" data-tab="tCal">Lịch</button>
           <button class="tab" data-tab="tMembers">Thành viên <span class="tab-count" id="memCount">0</span></button>
+          <button class="tab" data-tab="tReport" id="tabReport" hidden>Báo cáo</button>
+          <button class="tab" data-tab="tActivity">Hoạt động</button>
           <button class="tab" data-tab="tSettings" id="tabSettings" hidden>Cài đặt</button>
         </div>
         <div class="toolbar">
@@ -91,6 +94,23 @@
         </div>
       </section>
 
+      <!-- Lịch -->
+      <section class="tab-panel" id="tCal">
+        <div class="card card-pad">
+          <div class="cal-head">
+            <div class="cal-nav">
+              <button class="icon-btn sm-nav" id="calPrev" aria-label="Tháng trước"><span class="ic ic-sm" data-icon="chevron-left"></span></button>
+              <h3 id="calTitle">Tháng</h3>
+              <button class="icon-btn sm-nav" id="calNext" aria-label="Tháng sau"><span class="ic ic-sm" data-icon="chevron-right"></span></button>
+              <button class="btn btn-ghost btn-sm" id="calToday">Hôm nay</button>
+            </div>
+            <div class="cal-legend"><span class="pill pill-red">Cao</span><span class="pill pill-amber">Trung bình</span><span class="pill pill-green">Thấp</span><span class="pill pill-gray no-dot">✓ Done</span></div>
+          </div>
+          <div class="cal" id="calGrid"></div>
+          <p class="hint" id="calNoDue" style="margin-top:12px"></p>
+        </div>
+      </section>
+
       <!-- Thành viên -->
       <section class="tab-panel" id="tMembers">
         <div class="grid-main-side">
@@ -124,6 +144,52 @@
         </div>
       </section>
 
+      <!-- Báo cáo (Leader / Admin) -->
+      <section class="tab-panel" id="tReport">
+        <div class="report-head">
+          <div><h2 class="h2s">Báo cáo tiến độ dự án</h2><p class="muted" id="repSub"></p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-ghost" id="btnPrint"><span class="ic ic-sm" data-icon="file"></span>In báo cáo</button>
+            <button class="btn btn-primary" id="btnCsv"><span class="ic ic-sm" data-icon="chart"></span>Xuất CSV</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card card-pad">
+            <h3 class="h3s first">Theo trạng thái</h3>
+            <div class="donut-wrap"><div class="donut big-donut" id="repDonut"><div class="in"><span id="repPct">0%</span><small>hoàn thành</small></div></div><div class="legend" id="repLegend"></div></div>
+            <h3 class="h3s">Theo mức ưu tiên</h3>
+            <div class="bars" id="repPrio"></div>
+          </div>
+          <div class="card card-pad">
+            <h3 class="h3s first">Các giai đoạn</h3>
+            <ul class="phases" id="repPhases"></ul>
+            <p class="hint" id="repPhasesHint"></p>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:22px">
+          <div class="card-head"><h2>Hiệu suất thành viên</h2></div>
+          <div style="overflow-x:auto"><table class="table">
+            <thead><tr><th>Thành viên</th><th>Vai trò</th><th>Được giao</th><th>Đang làm</th><th>Chờ duyệt</th><th>Hoàn thành</th><th>Quá hạn</th><th>Tỷ lệ</th></tr></thead>
+            <tbody id="repMembers"></tbody>
+          </table></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Công việc quá hạn / sắp đến hạn (7 ngày)</h2></div>
+          <div style="overflow-x:auto"><table class="table">
+            <thead><tr><th>Công việc</th><th>Người thực hiện</th><th>Trạng thái</th><th>Hạn chót</th></tr></thead>
+            <tbody id="repDue"></tbody>
+          </table></div>
+        </div>
+      </section>
+
+      <!-- Hoạt động -->
+      <section class="tab-panel" id="tActivity">
+        <div class="card">
+          <div class="card-head"><h2>Nhật ký hoạt động</h2><span class="muted" id="actNum"></span></div>
+          <ul class="activity" id="actList"></ul>
+        </div>
+      </section>
+
       <!-- Cài đặt (Leader) -->
       <section class="tab-panel" id="tSettings">
         <div class="grid-2">
@@ -135,15 +201,28 @@
               <div class="field"><label for="sStart">Ngày bắt đầu</label><input id="sStart" type="date"></div>
               <div class="field"><label for="sEnd">Ngày kết thúc</label><input id="sEnd" type="date"></div>
             </div>
+            <p class="field-error" id="sEndErr" hidden></p>
             <div class="field"><label for="sStatus">Trạng thái</label>
               <select id="sStatus"><option value="ACTIVE">Đang thực hiện</option><option value="PAUSED">Tạm dừng</option><option value="CLOSED">Đã đóng</option></select>
             </div>
             <button class="btn btn-primary" type="submit">Lưu thay đổi</button>
           </form>
+          <div class="side-stack">
+          <div class="card card-pad">
+            <h2 class="h2s">Các giai đoạn dự án</h2>
+            <p class="muted small-text">Chia dự án thành các giai đoạn (VD: Phân tích → Thiết kế → Lập trình → Kiểm thử → Triển khai). Tiến độ mỗi giai đoạn tính theo các công việc thuộc giai đoạn đó.</p>
+            <div id="phaseList" class="phase-edit"></div>
+            <form id="phaseForm" class="phase-add">
+              <input id="phName" placeholder="Tên giai đoạn" maxlength="60" required>
+              <input id="phDate" type="date" title="Hạn chót giai đoạn">
+              <button class="btn btn-primary btn-sm" type="submit"><span class="ic ic-sm" data-icon="plus"></span>Thêm</button>
+            </form>
+          </div>
           <div class="card card-pad danger-zone">
             <h2 class="h2s">Vùng nguy hiểm</h2>
             <p class="muted">Xoá vĩnh viễn dự án cùng toàn bộ công việc. Thao tác này không thể hoàn tác.</p>
             <button class="btn btn-danger" id="btnDelete"><span class="ic ic-sm" data-icon="close"></span>Xoá dự án</button>
+          </div>
           </div>
         </div>
       </section>
@@ -168,12 +247,33 @@
       <div class="field"><label for="fPriority">Ưu tiên</label><select id="fPriority"><option value="high">Cao</option><option value="mid">Trung bình</option><option value="low">Thấp</option></select></div>
       <div class="field"><label for="fDue">Hạn chót</label><input id="fDue" type="date"></div>
     </div>
+    <div class="field" id="fPhaseWrap"><label for="fPhase">Giai đoạn</label><select id="fPhase"></select></div>
+    <p class="field-error" id="fDueErr" hidden></p>
     <p class="hint" id="tmHint"></p>
     <div class="modal-actions">
       <button type="button" class="btn btn-danger-ghost" id="tmDelete" hidden>Xoá</button>
       <span style="flex:1"></span>
       <button type="button" class="btn btn-ghost" data-close>Đóng</button>
       <button type="submit" class="btn btn-primary" id="tmSave">Lưu</button>
+    </div>
+
+    <!-- Bình luận & tệp đính kèm -->
+    <div class="comments" id="cmBox" hidden>
+      <h3 class="h3s"><span class="ic ic-sm" data-icon="message"></span> Bình luận & tài liệu <span class="tab-count" id="cmCount">0</span></h3>
+      <div class="cm-list" id="cmList"></div>
+      <div class="cm-form" id="cmForm">
+        <textarea id="cmText" rows="2" maxlength="2000" placeholder="Viết bình luận... (Ctrl + Enter để gửi)"></textarea>
+        <div class="cm-link-row" id="cmLinkRow" hidden>
+          <input id="cmLinkUrl" type="url" placeholder="Dán link tài liệu (Google Drive, OneDrive, GitHub...)">
+          <input id="cmLinkName" placeholder="Tên tài liệu (tuỳ chọn)">
+        </div>
+        <div class="cm-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="cmAttach"><span class="ic ic-sm" data-icon="link"></span>Đính kèm link</button>
+          <span style="flex:1"></span>
+          <button type="button" class="btn btn-primary btn-sm" id="cmSend"><span class="ic ic-sm" data-icon="send"></span>Gửi</button>
+        </div>
+      </div>
+      <p class="hint" id="cmReadonly" hidden>Người xem chỉ đọc được bình luận.</p>
     </div>
   </form>
 </div>

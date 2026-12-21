@@ -11,7 +11,8 @@ Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authenticat
 | Trang chủ | `index.html` | Khách vãng lai: giới thiệu, dự án mẫu, hướng dẫn |
 | Đăng nhập / Đăng ký | `login.html` | Email + mật khẩu (Firebase Authentication), quên mật khẩu |
 | Tổng quan | `dashboard.html` | Dự án của tôi (kèm vai trò từng dự án), lời mời, công việc được giao, tạo dự án |
-| Dự án | `project.html?id=…` | Bảng Kanban, danh sách, thành viên, cài đặt – **giao diện thay đổi theo vai trò của bạn trong dự án** |
+| Dự án | `project.html?id=…` | Kanban · Danh sách · Lịch · Thành viên · Báo cáo · Hoạt động · Cài đặt – **giao diện thay đổi theo vai trò của bạn trong dự án** |
+| Hồ sơ | `profile.html` | Đổi tên hiển thị, đổi mật khẩu, gửi lại email xác minh, thống kê vai trò |
 | Quản trị | `admin.html` | Thống kê toàn hệ thống, danh sách dự án & người dùng, xuất CSV (chỉ `ADMIN_EMAILS`) |
 
 ## Phân quyền
@@ -36,6 +37,16 @@ Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authenticat
 - Quyền được kiểm tra **trên máy chủ** bằng Firestore Security Rules (`firestore.rules`), không chỉ ẩn nút trên giao diện.
 - Dữ liệu cập nhật **thời gian thực** cho mọi thành viên đang mở dự án.
 
+## Tính năng chính
+
+- **Bình luận & tài liệu** trong mỗi công việc: trao đổi, đính kèm link tài liệu (Google Drive, OneDrive, GitHub…).
+- **Thông báo** (chuông góc trên): được giao việc, việc được duyệt / bị trả lại, có việc chờ duyệt, bình luận mới, thành viên mới tham gia, đổi vai trò, lời mời.
+- **Báo cáo** (Trưởng nhóm): biểu đồ trạng thái, ưu tiên, tiến độ từng giai đoạn, hiệu suất từng thành viên, việc quá hạn / sắp đến hạn; xuất CSV, in báo cáo.
+- **Lịch**: công việc theo hạn chót, chuyển tháng, đánh dấu hạn chót dự án.
+- **Giai đoạn dự án**: Trưởng nhóm tạo các giai đoạn, gán công việc vào giai đoạn; tiến độ giai đoạn tính tự động.
+- **Nhật ký hoạt động**: ghi lại tạo / giao / chuyển / duyệt / xoá việc, mời, tham gia, đổi vai trò…
+- **Ràng buộc thời gian**: hạn chót dự án phải sau hôm nay khi tạo; hạn chót công việc và giai đoạn không vượt hạn chót dự án; khi sửa hạn chót dự án không được sớm hơn công việc có hạn muộn nhất.
+
 ## Cơ sở dữ liệu (Cloud Firestore)
 
 ```
@@ -43,10 +54,15 @@ users/{uid}                    name, email, emailLower, createdAt, lastLoginAt
 projects/{projectId}           name, description, startDate, endDate, status (ACTIVE|PAUSED|CLOSED),
                                createdBy, createdAt,
                                members { uid: LEADER|MEMBER|VIEWER }, memberIds [uid],
-                               pendingInvites { email: role }
+                               pendingInvites { email: role }, phases [{id, name, due}]
 projects/{projectId}/tasks/{taskId}
-                               title, description, status (todo|progress|review|done),
+                               title, description, status (todo|progress|review|done), phaseId,
                                priority (high|mid|low), due, assigneeUid, createdBy, createdAt, updatedAt, updatedBy
+projects/{projectId}/tasks/{taskId}/comments/{commentId}
+                               text, links [{url, name}], authorUid, authorName, createdAt
+projects/{projectId}/activity/{activityId}
+                               type, text, actorUid, actorName, createdAt
+notifications/{id}             toUid, fromUid, fromName, type, text, projectId, taskId, read, createdAt
 invitations/{projectId}_{email}
                                projectId, projectName, email, role, status (PENDING|ACCEPTED|DECLINED),
                                invitedBy, invitedByName, createdAt, respondedAt
@@ -75,6 +91,7 @@ Dự án Firebase hiện dùng: **nmcnpm-taskmanager**. Nếu muốn dùng proje
 ├── login.html
 ├── dashboard.html
 ├── project.html
+├── profile.html
 ├── firestore.rules
 ├── admin.html
 └── assets/
@@ -88,7 +105,8 @@ Dự án Firebase hiện dùng: **nmcnpm-taskmanager**. Nếu muốn dùng proje
         ├── data.js             # đọc/ghi Firestore (dự án, công việc, lời mời)
         ├── shell.js            # khung sidebar/topbar, chặn trang khi chưa đăng nhập
         ├── dashboard.js        # trang Tổng quan
-        ├── project.js          # trang Dự án (Kanban theo vai trò)
+        ├── project.js          # trang Dự án (Kanban, lịch, báo cáo, bình luận… theo vai trò)
+        ├── profile.js          # trang Hồ sơ
         └── admin.js            # trang Quản trị
 ```
 

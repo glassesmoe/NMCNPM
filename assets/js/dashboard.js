@@ -2,7 +2,7 @@
 import { initShell, esc, icon, paint, toast, rolePill, coverFor, avatar } from "./shell.js";
 import { displayName } from "./auth.js";
 import {
-  watchTasks, createProject, respondInvite, getUsers, ROLES, STATUS, PRIORITY, PROJECT_STATUS,
+  watchTasks, createProject, respondInvite, getUsers, notify, logActivity, ROLES, STATUS, PRIORITY, PROJECT_STATUS,
   isOverdue, fmtDate, todayISO, tsMillis, dbError
 } from "./data.js";
 
@@ -92,10 +92,11 @@ function renderMyTasks() {
   box.innerHTML = list.map((t) => {
     const s = STATUS[t.status], pr = PRIORITY[t.priority] || PRIORITY.mid;
     const late = isOverdue(t);
+    const soon = !late && t.due && t.due <= addDays(todayISO(), 2);
     return `<a class="mt ${pr.cls}" href="project.html?id=${encodeURIComponent(t.project.id)}&task=${encodeURIComponent(t.id)}">
       <div class="mt-main"><b>${esc(t.title)}</b><small>${icon("folder", "ic-xs")}${esc(t.project.name)}</small></div>
       <div class="mt-side"><span class="pill ${s.pill}">${s.label}</span>
-      <small class="${late ? "late" : ""}">${icon("calendar", "ic-xs")}${t.due ? fmtDate(t.due) : "Không hạn"}${late ? " · Quá hạn" : ""}</small></div>
+      <small class="${late ? "late" : soon ? "soon" : ""}">${icon("calendar", "ic-xs")}${t.due ? fmtDate(t.due) : "Không hạn"}${late ? " · Quá hạn" : soon ? " · Sắp đến hạn" : ""}</small></div>
     </a>`;
   }).join("") || `<div class="empty-state small">${icon("check-circle", "ic-lg")}<b>Không có việc nào đang chờ bạn</b><p>Việc được giao cho bạn sẽ hiện ở đây.</p></div>`;
   paint(box);
@@ -122,6 +123,10 @@ function renderInvites(list) {
       try {
         await respondInvite(inv, ME, accept);
         toast(accept ? `Đã tham gia “${inv.projectName}”` : "Đã từ chối lời mời", accept ? "check-circle" : "close");
+        if (accept) {
+          await logActivity(inv.projectId, ME, "join", `đã tham gia dự án với vai trò ${ROLES[inv.role].label}`);
+          await notify(ME, [inv.invitedBy], { projectId: inv.projectId, type: "join", text: `đã chấp nhận lời mời và tham gia “${inv.projectName}”` });
+        }
         if (accept) setTimeout(() => (location.href = "project.html?id=" + encodeURIComponent(inv.projectId)), 700);
       } catch (e) { toast(dbError(e), "alert"); row.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
     };

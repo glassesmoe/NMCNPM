@@ -1,9 +1,13 @@
-/* Trang Dự án: bảng Kanban + thành viên + cài đặt, quyền theo vai trò của người đang xem */
-import { initShell, esc, icon, paint, toast, rolePill, coverFor, avatar, confirmBox } from "./shell.js";
+/* =========================================================
+   Trang Dự án: Kanban · Danh sách · Lịch · Thành viên · Báo cáo · Hoạt động · Cài đặt
+   Quyền hiển thị theo vai trò của người đang xem trong dự án.
+   ========================================================= */
+import { initShell, esc, icon, paint, toast, rolePill, coverFor, avatar, confirmBox, timeAgo } from "./shell.js";
 import {
   watchProject, watchTasks, createTask, updateTask, deleteTask, getUsers,
   inviteMember, cancelInvite, changeRole, removeMember, leaveProject, updateProjectInfo, deleteProject,
-  ROLES, STATUS, PRIORITY, PROJECT_STATUS, isOverdue, fmtDate, dbError
+  watchComments, addComment, deleteComment, notify, watchActivity, logActivity,
+  ROLES, STATUS, PRIORITY, PROJECT_STATUS, isOverdue, fmtDate, todayISO, dbError
 } from "./data.js";
 
 const $ = (s, r) => (r || document).querySelector(s);
@@ -12,14 +16,15 @@ const params = new URLSearchParams(location.search);
 const PID = params.get("id");
 
 let ME = null, ADMIN = false;
-let project = null, tasks = [], users = {};
+let project = null, tasks = [], users = {}, activity = [];
 let myRole = "";              // LEADER | MEMBER | VIEWER | "" (admin chỉ xem)
-let unsubTasks = null;
+let unsubTasks = null, unsubAct = null;
 let openedFromLink = false;
 
 /* ---------- Quyền ---------- */
 const isLeader = () => myRole === "LEADER";
 const isMember = () => myRole === "MEMBER";
+const canReport = () => isLeader() || (!myRole && ADMIN);
 function canMove(t, to) {
   if (isLeader()) return true;
   if (isMember()) return t.assigneeUid === ME.uid && t.status !== "done" && to !== "done";
@@ -27,6 +32,10 @@ function canMove(t, to) {
 }
 const canDrag = (t) => isLeader() || (isMember() && t.assigneeUid === ME.uid && t.status !== "done");
 const canCreate = () => isLeader() || isMember();
+const leaderIds = () => Object.entries(project.members).filter(([, r]) => r === "LEADER").map(([u]) => u);
+const uname = (u) => (users[u] && users[u].name) || "Người dùng";
+const phases = () => (project && Array.isArray(project.phases) ? project.phases : []);
+const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
 
 /* ---------- Trạng thái trang ---------- */
 function showState(iconName, title, text) {
@@ -38,7 +47,9 @@ function showState(iconName, title, text) {
   document.documentElement.classList.remove("auth-pending");
 }
 
-/* ---------- Header + phần theo vai trò ---------- */
+/* =========================================================
+   Header + phần theo vai trò
+   ========================================================= */
 async function renderHeader() {
   const p = project;
   document.title = `${p.name} – TaskManager`;
@@ -52,9 +63,10 @@ async function renderHeader() {
   const st = PROJECT_STATUS[p.status] || PROJECT_STATUS.ACTIVE;
   $("#pStatus").innerHTML = `<span class="pill ${st.pill} no-dot">${st.label}</span>`;
   $("#pDesc").textContent = p.description || "Chưa có mô tả.";
-  $("#pDates").textContent = `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}`;
+  const late = p.endDate && p.endDate < todayISO() && p.status !== "CLOSED";
+  $("#pDates").innerHTML = `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}${late ? ' <span class="late">· Đã quá hạn</span>' : ""}`;
 
-  users = await getUsers(p.memberIds);
+  users = Object.assign(users, await getUsers(p.memberIds));
   const ids = p.memberIds.slice(0, 5);
   $("#pAvatars").innerHTML = ids.map((u) => avatar(users[u])).join("") + (p.memberIds.length > 5 ? `<span class="avatar more">+${p.memberIds.length - 5}</span>` : "");
   $("#memCount").textContent = p.memberIds.length;
@@ -62,6 +74,7 @@ async function renderHeader() {
   $("#btnInvite").hidden = !isLeader();
   $("#btnAddTask").hidden = !canCreate();
   $("#tabSettings").hidden = !isLeader();
+  $("#tabReport").hidden = !canReport();
   $("#inviteBox").hidden = !isLeader();
   $("#btnLeave").hidden = !myRole;
 
@@ -77,10 +90,13 @@ async function renderHeader() {
 
   renderMembers();
   fillSettings();
+  renderPhaseEditor();
   paint($("#pView"));
 }
 
-/* ---------- Công việc ---------- */
+/* =========================================================
+   Công việc: Kanban + Danh sách
+   ========================================================= */
 function filtered() {
   const text = $("#tSearch").value.trim().toLowerCase();
   const who = $("#tWho").value, pr = $("#tPrio").value;
@@ -89,16 +105,19 @@ function filtered() {
     (who === "all" || (who === "mine" ? t.assigneeUid === ME.uid : !t.assigneeUid)) &&
     ((t.title || "") + " " + (t.description || "")).toLowerCase().includes(text));
 }
+const phaseName = (id) => (phases().find((p) => p.id === id) || {}).name || "";
 
 function taskCard(t) {
   const pr = PRIORITY[t.priority] || PRIORITY.mid;
   const late = isOverdue(t);
   const u = t.assigneeUid ? users[t.assigneeUid] : null;
   const mine = t.assigneeUid === ME.uid;
+  const ph = phaseName(t.phaseId);
   const review = isLeader() && t.status === "review"
     ? `<div class="review-actions"><button class="btn btn-sm btn-ghost" data-back="${t.id}">Trả lại</button><button class="btn btn-sm btn-primary" data-approve="${t.id}">${icon("check", "ic-sm")}Duyệt</button></div>` : "";
   return `<article class="task ${pr.cls} ${canDrag(t) ? "" : "readonly"} ${mine ? "is-mine" : ""}" ${canDrag(t) ? 'draggable="true"' : ""} data-id="${t.id}">
     <div class="task-top"><h4>${esc(t.title)}</h4>${mine ? `<span class="mine-tag">Của tôi</span>` : ""}</div>
+    ${ph ? `<span class="phase-tag">${icon("flag", "ic-xs")}${esc(ph)}</span>` : ""}
     ${t.description ? `<p class="desc">${esc(t.description.length > 90 ? t.description.slice(0, 90) + "…" : t.description)}</p>` : ""}
     <div class="row ${late ? "overdue" : ""}">${icon("calendar", "ic-sm")}<span>${t.due ? "Hạn chót: " + fmtDate(t.due) : "Không có hạn"}${late ? " · Quá hạn" : ""}</span></div>
     <div class="task-foot"><span class="person">${u ? avatar(u) + esc(u.name) : `<span class="muted">Chưa giao</span>`}</span><span class="pill ${pr.pill}">${pr.label}</span></div>
@@ -122,11 +141,12 @@ function renderList() {
   $("#listBody").innerHTML = filtered().map((t) => {
     const s = STATUS[t.status], pr = PRIORITY[t.priority] || PRIORITY.mid;
     const u = t.assigneeUid ? users[t.assigneeUid] : null;
-    return `<tr data-id="${t.id}" class="clickable"><td><span class="task-title">${esc(t.title)}</span></td>
+    return `<tr data-id="${t.id}" class="clickable"><td><span class="task-title">${esc(t.title)}</span>${phaseName(t.phaseId) ? `<br><small class="muted">${esc(phaseName(t.phaseId))}</small>` : ""}</td>
       <td>${u ? `<span class="person">${avatar(u)}${esc(u.name)}</span>` : `<span class="muted">Chưa giao</span>`}</td>
       <td><span class="pill ${s.pill}">${s.label}</span></td><td><span class="pill ${pr.pill}">${pr.label}</span></td>
       <td class="${isOverdue(t) ? "late" : ""}">${t.due ? fmtDate(t.due) : "—"}</td></tr>`;
   }).join("") || `<tr><td colspan="5" class="empty">Chưa có công việc nào.</td></tr>`;
+  paint($("#listBody"));
   $$("#listBody tr[data-id]").forEach((tr) => tr.addEventListener("click", () => openTask(tasks.find((t) => t.id === tr.dataset.id))));
 }
 
@@ -142,7 +162,7 @@ function renderStats() {
   $("#sDone").textContent = `${done}/${total} việc hoàn thành`;
 }
 
-const renderTasks = () => { renderBoard(); renderList(); renderStats(); };
+const renderTasks = () => { renderBoard(); renderList(); renderStats(); renderCalendar(); renderReport(); };
 
 /* ---------- Kéo thả ---------- */
 let dragId = null;
@@ -157,8 +177,8 @@ function bindCards() {
       el.addEventListener("dragend", () => { el.classList.remove("dragging"); $$("#board .col").forEach((c) => c.classList.remove("drag-over", "drag-deny")); });
     }
   });
-  $$("[data-approve]").forEach((b) => b.onclick = () => moveTask(tasks.find((t) => t.id === b.dataset.approve), "done", "Đã duyệt – chuyển sang Done"));
-  $$("[data-back]").forEach((b) => b.onclick = () => moveTask(tasks.find((t) => t.id === b.dataset.back), "progress", "Đã trả lại – chuyển về In Progress"));
+  $$("[data-approve]").forEach((b) => b.onclick = () => moveTask(tasks.find((t) => t.id === b.dataset.approve), "done"));
+  $$("[data-back]").forEach((b) => b.onclick = () => moveTask(tasks.find((t) => t.id === b.dataset.back), "progress"));
 }
 $$("#board .col").forEach((col) => {
   col.addEventListener("dragover", (e) => {
@@ -178,58 +198,152 @@ $$("#board .col").forEach((col) => {
   });
 });
 
-async function moveTask(t, to, msg) {
+async function moveTask(t, to) {
   if (!t) return;
   if (!canMove(t, to)) {
     return toast(isMember() && to === "done" ? "Chỉ trưởng nhóm mới duyệt việc sang Done." : "Bạn không có quyền di chuyển công việc này.", "lock");
   }
   const prev = t.status;
   t.status = to; renderTasks();            // cập nhật lạc quan
-  try { await updateTask(PID, t.id, ME, { status: to }); toast(msg || `Đã chuyển “${t.title}” sang ${STATUS[to].label}`, "check-circle"); }
-  catch (e) { t.status = prev; renderTasks(); toast(dbError(e), "alert"); }
+  try {
+    await updateTask(PID, t.id, ME, { status: to });
+    const base = { projectId: PID, taskId: t.id };
+    if (prev === "review" && to === "done" && isLeader()) {
+      toast("Đã duyệt – chuyển sang Done", "check-circle");
+      notify(ME, [t.assigneeUid], { ...base, type: "approve", text: `đã duyệt công việc “${t.title}” sang Done` });
+      logActivity(PID, ME, "approve", `đã duyệt “${t.title}” sang Done`);
+    } else if (prev === "review" && isLeader() && to !== "done") {
+      toast("Đã trả lại công việc", "undo");
+      notify(ME, [t.assigneeUid], { ...base, type: "return", text: `đã trả lại công việc “${t.title}” (${STATUS[to].label})` });
+      logActivity(PID, ME, "return", `đã trả lại “${t.title}” về ${STATUS[to].label}`);
+    } else {
+      toast(`Đã chuyển “${t.title}” sang ${STATUS[to].label}`, "check-circle");
+      if (to === "review" && !isLeader()) notify(ME, leaderIds(), { ...base, type: "review", text: `gửi “${t.title}” chờ bạn duyệt` });
+      else if (isLeader() && t.assigneeUid) notify(ME, [t.assigneeUid], { ...base, type: "info", text: `đã chuyển “${t.title}” sang ${STATUS[to].label}` });
+      logActivity(PID, ME, "move", `đã chuyển “${t.title}” từ ${STATUS[prev].label} sang ${STATUS[to].label}`);
+    }
+  } catch (e) { t.status = prev; renderTasks(); toast(dbError(e), "alert"); }
 }
 
-/* ---------- Modal công việc ---------- */
+/* =========================================================
+   Modal công việc + bình luận
+   ========================================================= */
 let editing = null;   // null = tạo mới
+let unsubComments = null;
 function assignable() {
   return project.memberIds.filter((u) => project.members[u] !== "VIEWER")
     .map((u) => users[u] || { uid: u, name: "Người dùng" })
     .sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
 }
+function dueError(due) {
+  if (!due) return "";
+  if (project.endDate && due > project.endDate) return `Hạn chót công việc không được sau hạn chót dự án (${fmtDate(project.endDate)}).`;
+  return "";
+}
+function showDueError(msg) { $("#fDueErr").textContent = msg; $("#fDueErr").hidden = !msg; $("#fDue").classList.toggle("invalid", !!msg); }
+
 function openTask(t, presetStatus) {
+  if (!t && t !== null && presetStatus === undefined) return;
   editing = t || null;
-  const f = $("#taskForm");
   const sel = $("#fAssignee");
   sel.innerHTML = `<option value="">— Chưa giao —</option>` + assignable().map((u) => `<option value="${u.uid}">${esc(u.name)}${u.uid === ME.uid ? " (tôi)" : ""}</option>`).join("");
+  $("#fPhase").innerHTML = `<option value="">— Không thuộc giai đoạn —</option>` + phases().map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  $("#fPhaseWrap").hidden = !phases().length;
   $("#fTitle").value = t ? t.title : "";
   $("#fDesc").value = t ? t.description || "" : "";
   $("#fAssignee").value = t ? t.assigneeUid || "" : (isMember() ? ME.uid : "");
   $("#fStatus").value = t ? t.status : presetStatus || "todo";
   $("#fPriority").value = t ? t.priority || "mid" : "mid";
   $("#fDue").value = t ? t.due || "" : "";
+  $("#fPhase").value = t ? t.phaseId || "" : "";
+  $("#fDue").max = project.endDate || "";
+  showDueError("");
 
   // Quyền chỉnh trên form
   const full = isLeader() || (!t && isMember());
   const statusOnly = !!t && isMember() && t.assigneeUid === ME.uid && t.status !== "done";
-  ["#fTitle", "#fDesc", "#fPriority", "#fDue"].forEach((s) => ($(s).disabled = !full));
+  ["#fTitle", "#fDesc", "#fPriority", "#fDue", "#fPhase"].forEach((s) => ($(s).disabled = !full));
   $("#fAssignee").disabled = !isLeader();
   $("#fStatus").disabled = !(full || statusOnly);
-  $$("#fStatus option").forEach((o) => {
-    o.disabled = isMember() && (o.value === "done" || (!t && o.value === "review"));
-  });
+  $$("#fStatus option").forEach((o) => { o.disabled = isMember() && (o.value === "done" || (!t && o.value === "review")); });
 
   $("#tmTitle").textContent = t ? (full || statusOnly ? "Chi tiết công việc" : "Xem công việc") : "Thêm công việc";
   $("#tmBadge").innerHTML = t ? `<span class="pill ${STATUS[t.status].pill}">${STATUS[t.status].label}</span>` : "";
-  const by = t && users[t.createdBy] ? users[t.createdBy].name : "";
+  const by = t && t.createdBy ? uname(t.createdBy) : "";
   $("#tmSub").textContent = t ? (by ? `Tạo bởi ${by}` : "") : (isMember() ? "Việc bạn tạo sẽ được giao cho chính bạn." : "Giao việc cho thành viên trong dự án.");
-  $("#tmHint").textContent = !t ? "" : statusOnly ? "Bạn chỉ có thể đổi trạng thái của việc này (To-Do / In Progress / In Review)." :
+  $("#tmHint").textContent = !t ? (project.endDate ? `Hạn chót tối đa: ${fmtDate(project.endDate)} (hạn chót dự án).` : "") : statusOnly ? "Bạn chỉ có thể đổi trạng thái của việc này (To-Do / In Progress / In Review)." :
     (!full ? (isMember() ? "Việc này không giao cho bạn nên bạn chỉ xem được." : myRole === "VIEWER" ? "Chế độ chỉ xem." : "") : "");
   $("#tmSave").hidden = !(full || statusOnly);
   $("#tmDelete").hidden = !(t && isLeader());
+
+  // Bình luận
+  if (unsubComments) { unsubComments(); unsubComments = null; }
+  $("#cmBox").hidden = !t;
+  if (t) {
+    const canWrite = isLeader() || isMember();
+    $("#cmForm").hidden = !canWrite;
+    $("#cmReadonly").hidden = canWrite || !myRole;
+    $("#cmText").value = ""; $("#cmLinkUrl").value = ""; $("#cmLinkName").value = ""; $("#cmLinkRow").hidden = true;
+    $("#cmList").innerHTML = `<div class="cm-empty">Đang tải bình luận...</div>`;
+    unsubComments = watchComments(PID, t.id, renderComments, (e) => { $("#cmList").innerHTML = `<div class="cm-empty">${esc(dbError(e))}</div>`; });
+  }
   $("#taskModal").classList.add("open");
-  if (full) setTimeout(() => $("#fTitle").focus(), 60);
+  if (full && !t) setTimeout(() => $("#fTitle").focus(), 60);
+}
+// Huỷ lắng nghe bình luận khi đóng modal
+new MutationObserver(() => {
+  if (!$("#taskModal").classList.contains("open") && unsubComments) { unsubComments(); unsubComments = null; }
+}).observe($("#taskModal"), { attributes: true, attributeFilter: ["class"] });
+
+function linkHost(url) { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (_) { return ""; } }
+function renderComments(list) {
+  $("#cmCount").textContent = list.length;
+  $("#cmList").innerHTML = list.map((c) => {
+    const mine = c.authorUid === ME.uid;
+    const canDel = mine || isLeader();
+    const links = (c.links || []).map((l) => `<a class="cm-file" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${icon("link", "ic-sm")}<span><b>${esc(l.name || linkHost(l.url) || "Tài liệu")}</b><small>${esc(linkHost(l.url))}</small></span></a>`).join("");
+    return `<div class="cm ${mine ? "mine" : ""}">${avatar({ uid: c.authorUid, name: c.authorName })}
+      <div class="cm-bubble"><div class="cm-meta"><b>${esc(c.authorName)}</b> ${rolePill(project.members[c.authorUid])}<small>${timeAgo(c.createdAt)}</small>
+      ${canDel ? `<button type="button" class="cm-del" data-del="${c.id}" title="Xoá">${icon("trash", "ic-xs")}</button>` : ""}</div>
+      ${c.text ? `<p>${esc(c.text).replace(/\n/g, "<br>")}</p>` : ""}${links}</div></div>`;
+  }).join("") || `<div class="cm-empty">Chưa có bình luận. Hãy trao đổi hoặc đính kèm tài liệu cho công việc này.</div>`;
+  paint($("#cmList"));
+  $$("#cmList [data-del]").forEach((b) => b.addEventListener("click", async () => {
+    if (!(await confirmBox("Xoá bình luận?", "Bình luận sẽ bị xoá vĩnh viễn.", "Xoá", true))) return;
+    try { await deleteComment(PID, editing.id, b.dataset.del); } catch (e) { toast(dbError(e), "alert"); }
+  }));
+  const box = $("#cmList"); box.scrollTop = box.scrollHeight;
 }
 
+$("#cmAttach").addEventListener("click", () => { $("#cmLinkRow").hidden = !$("#cmLinkRow").hidden; if (!$("#cmLinkRow").hidden) $("#cmLinkUrl").focus(); });
+["#cmLinkUrl", "#cmLinkName"].forEach((s) => $(s).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendComment(); } }));
+$("#cmText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendComment(); } });
+$("#cmSend").addEventListener("click", sendComment);
+
+async function sendComment() {
+  if (!editing) return;
+  const text = $("#cmText").value.trim();
+  const url = $("#cmLinkUrl").value.trim(), name = $("#cmLinkName").value.trim();
+  const links = [];
+  if (url) {
+    if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(url)) return toast("Link không hợp lệ – cần bắt đầu bằng http:// hoặc https://", "alert");
+    links.push({ url, name: name.slice(0, 80) });
+  }
+  if (!text && !links.length) return $("#cmText").focus();
+  const btn = $("#cmSend"); btn.disabled = true;
+  try {
+    await addComment(PID, editing.id, ME, text, links);
+    $("#cmText").value = ""; $("#cmLinkUrl").value = ""; $("#cmLinkName").value = ""; $("#cmLinkRow").hidden = true;
+    const t = editing;
+    notify(ME, [t.assigneeUid, t.createdBy, ...leaderIds()], {
+      projectId: PID, taskId: t.id, type: "comment",
+      text: links.length && !text ? `đã đính kèm tài liệu vào “${t.title}”` : `đã bình luận trong “${t.title}”: ${text.slice(0, 60)}${text.length > 60 ? "…" : ""}`
+    });
+  } catch (e) { toast(dbError(e), "alert"); }
+  finally { btn.disabled = false; }
+}
+
+$("#fDue").addEventListener("change", () => showDueError(dueError($("#fDue").value)));
 $("#taskForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = $("#tmSave");
@@ -237,17 +351,29 @@ $("#taskForm").addEventListener("submit", async (e) => {
   if (!title) return $("#fTitle").focus();
   const data = {
     title, description: $("#fDesc").value, assigneeUid: $("#fAssignee").value || null,
-    status: $("#fStatus").value, priority: $("#fPriority").value, due: $("#fDue").value
+    status: $("#fStatus").value, priority: $("#fPriority").value, due: $("#fDue").value, phaseId: $("#fPhase").value
   };
+  const full = isLeader() || (!editing && isMember());
+  if (full) { const err = dueError(data.due); showDueError(err); if (err) return $("#fDue").focus(); }
   btn.disabled = true;
   try {
     if (!editing) {
       if (isMember()) { data.assigneeUid = ME.uid; if (!["todo", "progress"].includes(data.status)) data.status = "todo"; }
-      await createTask(PID, ME, data);
+      const ref = await createTask(PID, ME, data);
       toast("Đã thêm công việc", "plus-circle");
+      logActivity(PID, ME, "create", `đã tạo công việc “${data.title}”${data.assigneeUid && data.assigneeUid !== ME.uid ? ` và giao cho ${uname(data.assigneeUid)}` : ""}`);
+      if (data.assigneeUid) notify(ME, [data.assigneeUid], { projectId: PID, taskId: ref.id, type: "assign", text: `đã giao cho bạn công việc “${data.title}”${data.due ? ` (hạn ${fmtDate(data.due)})` : ""}` });
     } else if (isLeader()) {
-      await updateTask(PID, editing.id, ME, { title: data.title, description: data.description.trim(), assigneeUid: data.assigneeUid, status: data.status, priority: data.priority, due: data.due });
+      const before = editing;
+      await updateTask(PID, before.id, ME, { title: data.title, description: data.description.trim(), assigneeUid: data.assigneeUid, status: data.status, priority: data.priority, due: data.due, phaseId: data.phaseId });
       toast("Đã lưu công việc", "check-circle");
+      if (data.assigneeUid && data.assigneeUid !== before.assigneeUid) {
+        notify(ME, [data.assigneeUid], { projectId: PID, taskId: before.id, type: "assign", text: `đã giao cho bạn công việc “${data.title}”${data.due ? ` (hạn ${fmtDate(data.due)})` : ""}` });
+        logActivity(PID, ME, "assign", `đã giao “${data.title}” cho ${uname(data.assigneeUid)}`);
+      } else if (data.status !== before.status && before.status === "review" && data.status === "done") {
+        notify(ME, [before.assigneeUid], { projectId: PID, taskId: before.id, type: "approve", text: `đã duyệt công việc “${data.title}” sang Done` });
+        logActivity(PID, ME, "approve", `đã duyệt “${data.title}” sang Done`);
+      } else logActivity(PID, ME, "edit", `đã cập nhật công việc “${data.title}”`);
     } else if (data.status !== editing.status) {
       await moveTask(editing, data.status);
     }
@@ -258,24 +384,140 @@ $("#taskForm").addEventListener("submit", async (e) => {
 
 $("#tmDelete").addEventListener("click", async () => {
   if (!editing) return;
-  if (!(await confirmBox("Xoá công việc?", `“${editing.title}” sẽ bị xoá vĩnh viễn.`, "Xoá", true))) return;
-  try { await deleteTask(PID, editing.id); $("#taskModal").classList.remove("open"); toast("Đã xoá công việc", "close"); }
+  if (!(await confirmBox("Xoá công việc?", `“${editing.title}” và toàn bộ bình luận sẽ bị xoá vĩnh viễn.`, "Xoá", true))) return;
+  const title = editing.title;
+  try { await deleteTask(PID, editing.id); $("#taskModal").classList.remove("open"); toast("Đã xoá công việc", "trash"); logActivity(PID, ME, "delete", `đã xoá công việc “${title}”`); }
   catch (e) { toast(dbError(e), "alert"); }
 });
 
-$("#btnAddTask").addEventListener("click", () => openTask(null));
+$("#btnAddTask").addEventListener("click", () => openTask(null, "todo"));
 $("#btnInvite").addEventListener("click", () => {
   document.querySelector('.tab[data-tab="tMembers"]').click();
   setTimeout(() => $("#iEmail").focus(), 50);
 });
 ["#tSearch", "#tWho", "#tPrio"].forEach((s) => $(s).addEventListener(s === "#tSearch" ? "input" : "change", renderTasks));
 
-/* ---------- Thành viên ---------- */
-function leaderCount() { return Object.values(project.members).filter((r) => r === "LEADER").length; }
+/* =========================================================
+   Lịch
+   ========================================================= */
+let calMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+function renderCalendar() {
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  $("#calTitle").textContent = `Tháng ${m + 1}, ${y}`;
+  const start = (new Date(y, m, 1).getDay() + 6) % 7;     // Thứ 2 đầu tuần
+  const days = new Date(y, m + 1, 0).getDate();
+  const today = todayISO();
+  const list = filtered();
+  let html = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d) => `<div class="dow">${d}</div>`).join("");
+  const cells = Math.ceil((start + days) / 7) * 7;
+  for (let i = 0; i < cells; i++) {
+    const d = i - start + 1;
+    if (d < 1 || d > days) { html += `<div class="day out"></div>`; continue; }
+    const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const evs = list.filter((t) => t.due === iso).map((t) => {
+      const cls = t.status === "done" ? "ev-done" : (PRIORITY[t.priority] || PRIORITY.mid).cls;
+      return `<div class="ev ${cls}" data-id="${t.id}" title="${esc(t.title)}">${t.status === "done" ? "✓ " : ""}${esc(t.title)}</div>`;
+    }).join("");
+    const end = project && project.endDate === iso ? `<div class="ev ev-deadline">${icon("flag", "ic-xs")}Hạn chót dự án</div>` : "";
+    html += `<div class="day ${iso === today ? "today" : ""} ${iso < today ? "past" : ""}"><span class="n">${d}</span>${end}${evs}</div>`;
+  }
+  $("#calGrid").innerHTML = html;
+  paint($("#calGrid"));
+  $$("#calGrid .ev[data-id]").forEach((el) => el.addEventListener("click", () => openTask(tasks.find((t) => t.id === el.dataset.id))));
+  const noDue = list.filter((t) => !t.due).length;
+  $("#calNoDue").textContent = noDue ? `${noDue} công việc chưa có hạn chót nên không hiện trên lịch.` : "";
+}
+$("#calPrev").addEventListener("click", () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); });
+$("#calNext").addEventListener("click", () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); });
+$("#calToday").addEventListener("click", () => { const d = new Date(); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderCalendar(); });
+
+/* =========================================================
+   Báo cáo
+   ========================================================= */
+function phaseStats(ph) {
+  const t = tasks.filter((x) => x.phaseId === ph.id);
+  const done = t.filter((x) => x.status === "done").length;
+  return { total: t.length, done, pct: t.length ? Math.round((done / t.length) * 100) : 0 };
+}
+function renderReport() {
+  if (!project || !canReport()) return;
+  const total = tasks.length, by = (s) => tasks.filter((t) => t.status === s).length;
+  const done = by("done"), pct = total ? Math.round((done / total) * 100) : 0;
+  $("#repSub").textContent = `Cập nhật lúc ${new Date().toLocaleString("vi-VN")} · ${total} công việc · ${project.memberIds.length} thành viên`;
+  // Donut theo trạng thái
+  const parts = ["done", "review", "progress", "todo"].map((s) => ({ s, n: by(s) }));
+  let acc = 0;
+  const stops = total ? parts.map(({ s, n }) => { const a = acc; acc += (n / total) * 100; return `${STATUS[s].color} ${a}% ${acc}%`; }).join(", ") : "#ece0ff 0 100%";
+  $("#repDonut").style.background = `conic-gradient(${stops})`;
+  $("#repPct").textContent = pct + "%";
+  $("#repLegend").innerHTML = parts.map(({ s, n }) => `<div><span><i style="background:${STATUS[s].color}"></i>${STATUS[s].label}</span><b>${n}</b></div>`).join("") +
+    `<div><span><i style="background:var(--red)"></i>Quá hạn</span><b>${tasks.filter(isOverdue).length}</b></div>`;
+  // Theo ưu tiên
+  const maxP = Math.max(1, ...["high", "mid", "low"].map((p) => tasks.filter((t) => t.priority === p).length));
+  $("#repPrio").innerHTML = ["high", "mid", "low"].map((p) => {
+    const n = tasks.filter((t) => t.priority === p).length, d = tasks.filter((t) => t.priority === p && t.status === "done").length;
+    return `<div class="bar-row"><span>${PRIORITY[p].label}</span><div class="bar"><span class="${PRIORITY[p].cls}" style="width:${(n / maxP) * 100}%"></span></div><b>${d}/${n}</b></div>`;
+  }).join("");
+  // Giai đoạn
+  const ph = phases().slice().sort((a, b) => (a.due || "").localeCompare(b.due || ""));
+  $("#repPhases").innerHTML = ph.map((p) => {
+    const st = phaseStats(p);
+    const cls = st.total && st.pct === 100 ? "done" : st.done > 0 || tasks.some((t) => t.phaseId === p.id && t.status !== "todo") ? "doing" : "";
+    const late = p.due && p.due < todayISO() && st.pct < 100;
+    return `<li class="${cls}"><span class="node">${icon("check", "ic-xs")}</span><div><b>${esc(p.name)}</b><small class="${late ? "late" : ""}">${p.due ? fmtDate(p.due) : "Chưa đặt hạn"}${late ? " · Trễ" : ""} · ${st.done}/${st.total} việc</small></div><div class="pct"><div class="progress thin"><span style="width:${st.pct}%"></span></div><em>${st.pct}%</em></div></li>`;
+  }).join("");
+  paint($("#repPhases"));
+  $("#repPhasesHint").textContent = ph.length ? "" : (isLeader() ? "Chưa có giai đoạn – thêm ở tab Cài đặt." : "Dự án chưa chia giai đoạn.");
+  // Thành viên
+  $("#repMembers").innerHTML = project.memberIds.filter((u) => project.members[u] !== "VIEWER").map((u) => {
+    const t = tasks.filter((x) => x.assigneeUid === u);
+    const d = t.filter((x) => x.status === "done").length;
+    const rate = t.length ? Math.round((d / t.length) * 100) : 0;
+    return `<tr><td><span class="person">${avatar(users[u] || { uid: u, name: "?" })}${esc(uname(u))}</span></td><td>${rolePill(project.members[u])}</td>
+      <td>${t.length}</td><td>${t.filter((x) => x.status === "progress").length}</td><td>${t.filter((x) => x.status === "review").length}</td><td>${d}</td>
+      <td class="${t.filter(isOverdue).length ? "late" : ""}">${t.filter(isOverdue).length}</td>
+      <td><div class="meta-row" style="min-width:110px"><div class="progress" style="flex:1"><span style="width:${rate}%"></span></div><b>${rate}%</b></div></td></tr>`;
+  }).join("") + (tasks.some((t) => !t.assigneeUid) ? `<tr><td colspan="2" class="muted">Chưa giao</td><td>${tasks.filter((t) => !t.assigneeUid).length}</td><td colspan="5"></td></tr>` : "");
+  // Quá hạn / sắp đến hạn
+  const soon = addDays(todayISO(), 7);
+  const dueList = tasks.filter((t) => t.status !== "done" && t.due && t.due <= soon).sort((a, b) => a.due.localeCompare(b.due));
+  $("#repDue").innerHTML = dueList.map((t) => `<tr class="clickable" data-id="${t.id}"><td>${esc(t.title)}</td><td>${t.assigneeUid ? esc(uname(t.assigneeUid)) : '<span class="muted">Chưa giao</span>'}</td>
+    <td><span class="pill ${STATUS[t.status].pill}">${STATUS[t.status].label}</span></td><td class="${isOverdue(t) ? "late" : ""}">${fmtDate(t.due)}${isOverdue(t) ? " · Quá hạn" : ""}</td></tr>`).join("")
+    || `<tr><td colspan="4" class="empty">Không có công việc quá hạn hoặc sắp đến hạn. 🎉</td></tr>`;
+  $$("#repDue tr[data-id]").forEach((tr) => tr.addEventListener("click", () => openTask(tasks.find((t) => t.id === tr.dataset.id))));
+}
+$("#btnCsv").addEventListener("click", () => {
+  const rows = [["Công việc", "Mô tả", "Giai đoạn", "Người thực hiện", "Trạng thái", "Ưu tiên", "Hạn chót", "Quá hạn"]];
+  tasks.forEach((t) => rows.push([t.title, t.description || "", phaseName(t.phaseId), t.assigneeUid ? uname(t.assigneeUid) : "", STATUS[t.status].label, (PRIORITY[t.priority] || PRIORITY.mid).label, t.due ? fmtDate(t.due) : "", isOverdue(t) ? "Có" : ""]));
+  const csv = "\ufeff" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `bao-cao-${(project.name || "du-an").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-")}-${todayISO()}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast("Đã xuất báo cáo CSV", "file");
+});
+$("#btnPrint").addEventListener("click", () => { document.body.classList.add("print-report"); window.print(); setTimeout(() => document.body.classList.remove("print-report"), 500); });
+
+/* =========================================================
+   Nhật ký hoạt động
+   ========================================================= */
+const ACT_ICON = { create: "plus-circle", move: "kanban", approve: "check-circle", return: "undo", assign: "user-plus", edit: "settings", delete: "trash", invite: "mail", join: "users", role: "shield", remove: "user-x", leave: "logout", project: "folder" };
+function renderActivity() {
+  $("#actNum").textContent = activity.length ? `${activity.length} hoạt động` : "";
+  $("#actList").innerHTML = activity.slice(0, 100).map((a) => `<li><span class="act-ic">${icon(ACT_ICON[a.type] || "activity", "ic-sm")}</span>
+    <div class="txt"><b>${esc(a.actorName)}</b> ${esc(a.text)}</div><time>${timeAgo(a.createdAt)}</time></li>`).join("")
+    || `<li class="empty" style="border:none">Chưa có hoạt động nào.</li>`;
+  paint($("#actList"));
+}
+
+/* =========================================================
+   Thành viên
+   ========================================================= */
+function leaderCount() { return leaderIds().length; }
 
 function renderMembers() {
   const order = { LEADER: 0, MEMBER: 1, VIEWER: 2 };
-  const ids = project.memberIds.slice().sort((a, b) => order[project.members[a]] - order[project.members[b]] || (users[a]?.name || "").localeCompare(users[b]?.name || "", "vi"));
+  const ids = project.memberIds.slice().sort((a, b) => order[project.members[a]] - order[project.members[b]] || uname(a).localeCompare(uname(b), "vi"));
   $("#memberList").innerHTML = ids.map((u) => {
     const info = users[u] || { uid: u, name: "Người dùng", email: "" };
     const role = project.members[u];
@@ -290,7 +532,6 @@ function renderMembers() {
       <span class="m-tasks muted">${n} việc đang làm</span>${roleCtl}${rm}</div>`;
   }).join("");
 
-  // Lời mời đang chờ
   const pend = Object.entries(project.pendingInvites || {});
   $("#pendingBox").innerHTML = pend.length ? `<h3 class="h3s">Đang chờ chấp nhận</h3>` + pend.map(([email, role]) =>
     `<div class="pending"><span class="ic ic-sm" data-icon="mail"></span><span class="p-email">${esc(email)}</span>${rolePill(role)}<button class="icon-btn sm" title="Huỷ lời mời" data-cancel="${esc(email)}">${icon("close", "ic-sm")}</button></div>`).join("") : "";
@@ -299,14 +540,18 @@ function renderMembers() {
   $$("[data-role-for]").forEach((s) => s.addEventListener("change", async () => {
     const u = s.dataset.roleFor, to = s.value, from = project.members[u];
     if (from === "LEADER" && to !== "LEADER" && leaderCount() === 1) { s.value = from; return toast("Dự án cần ít nhất 1 trưởng nhóm.", "alert"); }
-    try { await changeRole(PID, u, to); toast(`Đã đổi vai trò của ${users[u]?.name || "thành viên"} thành ${ROLES[to].label}`, "shield"); }
-    catch (e) { s.value = from; toast(dbError(e), "alert"); }
+    try {
+      await changeRole(PID, u, to);
+      toast(`Đã đổi vai trò của ${uname(u)} thành ${ROLES[to].label}`, "shield");
+      notify(ME, [u], { projectId: PID, type: "role", text: `đã đổi vai trò của bạn trong “${project.name}” thành ${ROLES[to].label}` });
+      logActivity(PID, ME, "role", `đã đổi vai trò của ${uname(u)} từ ${ROLES[from].label} thành ${ROLES[to].label}`);
+    } catch (e) { s.value = from; toast(dbError(e), "alert"); }
   }));
   $$("[data-remove]").forEach((b) => b.addEventListener("click", async () => {
-    const u = b.dataset.remove, name = users[u]?.name || "thành viên";
+    const u = b.dataset.remove, name = uname(u);
     if (project.members[u] === "LEADER" && leaderCount() === 1) return toast("Không thể xoá trưởng nhóm duy nhất.", "alert");
     if (!(await confirmBox("Xoá thành viên?", `${name} sẽ không còn truy cập dự án này.`, "Xoá", true))) return;
-    try { await removeMember(PID, u); toast(`Đã xoá ${name} khỏi dự án`, "user-x"); } catch (e) { toast(dbError(e), "alert"); }
+    try { await removeMember(PID, u); toast(`Đã xoá ${name} khỏi dự án`, "user-x"); logActivity(PID, ME, "remove", `đã xoá ${name} khỏi dự án`); } catch (e) { toast(dbError(e), "alert"); }
   }));
   $$("[data-cancel]").forEach((b) => b.addEventListener("click", async () => {
     try { await cancelInvite(PID, b.dataset.cancel); toast("Đã huỷ lời mời", "close"); } catch (e) { toast(dbError(e), "alert"); }
@@ -320,7 +565,7 @@ $("#inviteForm").addEventListener("submit", async (e) => {
   if (Object.values(users).some((u) => (u.email || "").toLowerCase() === email && project.memberIds.includes(u.uid))) return toast("Người này đã là thành viên dự án.", "info");
   if ((project.pendingInvites || {})[email]) return toast("Email này đã được mời và đang chờ chấp nhận.", "info");
   const btn = e.target.querySelector("[type=submit]"); btn.disabled = true;
-  try { await inviteMember(project, ME, email, role); e.target.reset(); toast(`Đã gửi lời mời tới ${email}`, "mail"); }
+  try { await inviteMember(project, ME, email, role); e.target.reset(); toast(`Đã gửi lời mời tới ${email}`, "mail"); logActivity(PID, ME, "invite", `đã mời ${email} làm ${ROLES[role].label}`); }
   catch (err) { toast(dbError(err), "alert"); }
   finally { btn.disabled = false; }
 });
@@ -328,10 +573,16 @@ $("#inviteForm").addEventListener("submit", async (e) => {
 $("#btnLeave").addEventListener("click", async () => {
   if (isLeader() && leaderCount() === 1) return toast("Bạn là trưởng nhóm duy nhất. Hãy chuyển quyền trưởng nhóm cho người khác trước khi rời.", "alert");
   if (!(await confirmBox("Rời dự án?", `Bạn sẽ không còn truy cập “${project.name}”.`, "Rời dự án", true))) return;
-  try { await leaveProject(PID, ME.uid); location.href = "dashboard.html"; } catch (e) { toast(dbError(e), "alert"); }
+  try {
+    await logActivity(PID, ME, "leave", "đã rời dự án");
+    await leaveProject(PID, ME.uid);
+    location.href = "dashboard.html";
+  } catch (e) { toast(dbError(e), "alert"); }
 });
 
-/* ---------- Cài đặt ---------- */
+/* =========================================================
+   Cài đặt + giai đoạn
+   ========================================================= */
 function fillSettings() {
   if (!isLeader() || document.activeElement?.closest("#settingsForm")) return;
   $("#sName").value = project.name || "";
@@ -340,22 +591,66 @@ function fillSettings() {
   $("#sEnd").value = project.endDate || "";
   $("#sStatus").value = project.status || "ACTIVE";
 }
+function settingsEndError() {
+  const s = $("#sStart").value, en = $("#sEnd").value;
+  if (!en) return "Dự án cần có hạn chót.";
+  if (s && en <= s) return "Hạn chót phải sau ngày bắt đầu.";
+  const latest = tasks.map((t) => t.due).filter(Boolean).sort().pop();
+  if (latest && en < latest) return `Hạn chót không được sớm hơn công việc có hạn muộn nhất (${fmtDate(latest)}).`;
+  return "";
+}
+$("#sEnd").addEventListener("change", () => { const m = settingsEndError(); $("#sEndErr").textContent = m; $("#sEndErr").hidden = !m; $("#sEnd").classList.toggle("invalid", !!m); });
 $("#settingsForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("#sName").value.trim();
   if (!name) return;
-  if ($("#sStart").value && $("#sEnd").value && $("#sEnd").value < $("#sStart").value) return toast("Ngày kết thúc phải sau ngày bắt đầu.", "alert");
+  const err = settingsEndError();
+  $("#sEndErr").textContent = err; $("#sEndErr").hidden = !err; $("#sEnd").classList.toggle("invalid", !!err);
+  if (err) return;
   try {
     await updateProjectInfo(PID, { name, description: $("#sDesc").value.trim(), startDate: $("#sStart").value, endDate: $("#sEnd").value, status: $("#sStatus").value });
     toast("Đã lưu thông tin dự án", "check-circle");
-  } catch (err) { toast(dbError(err), "alert"); }
+    logActivity(PID, ME, "project", "đã cập nhật thông tin dự án");
+  } catch (err2) { toast(dbError(err2), "alert"); }
 });
 $("#btnDelete").addEventListener("click", async () => {
-  if (!(await confirmBox("Xoá vĩnh viễn dự án?", `“${project.name}” và toàn bộ ${tasks.length} công việc sẽ bị xoá, không thể khôi phục.`, "Xoá dự án", true))) return;
+  if (!(await confirmBox("Xoá vĩnh viễn dự án?", `“${project.name}” và toàn bộ ${tasks.length} công việc, bình luận, nhật ký sẽ bị xoá, không thể khôi phục.`, "Xoá dự án", true))) return;
   try { await deleteProject(PID); location.href = "dashboard.html"; } catch (e) { toast(dbError(e), "alert"); }
 });
 
-/* ---------- Khởi động ---------- */
+function renderPhaseEditor() {
+  if (!isLeader()) return;
+  const list = phases().slice().sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
+  $("#phaseList").innerHTML = list.map((p) => {
+    const st = phaseStats(p);
+    return `<div class="ph-row"><span class="ic ic-sm" data-icon="flag"></span><b>${esc(p.name)}</b><small class="muted">${p.due ? fmtDate(p.due) : "Chưa đặt hạn"} · ${st.total} việc</small>
+      <button type="button" class="icon-btn sm" data-del-phase="${esc(p.id)}" title="Xoá giai đoạn">${icon("close", "ic-sm")}</button></div>`;
+  }).join("") || `<div class="muted small-text" style="margin:0 0 10px">Chưa có giai đoạn nào.</div>`;
+  $("#phDate").max = project.endDate || "";
+  paint($("#phaseList"));
+  $$("[data-del-phase]").forEach((b) => b.addEventListener("click", async () => {
+    const ph = phases().find((p) => p.id === b.dataset.delPhase);
+    const used = tasks.filter((t) => t.phaseId === ph.id).length;
+    if (!(await confirmBox("Xoá giai đoạn?", `“${ph.name}” sẽ bị xoá${used ? `; ${used} công việc sẽ không còn thuộc giai đoạn nào` : ""}.`, "Xoá", true))) return;
+    try { await updateProjectInfo(PID, { phases: phases().filter((p) => p.id !== ph.id) }); toast("Đã xoá giai đoạn", "trash"); } catch (e) { toast(dbError(e), "alert"); }
+  }));
+}
+$("#phaseForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("#phName").value.trim(), due = $("#phDate").value;
+  if (!name) return $("#phName").focus();
+  if (due && project.endDate && due > project.endDate) return toast(`Hạn giai đoạn không được sau hạn chót dự án (${fmtDate(project.endDate)}).`, "alert");
+  if (phases().length >= 12) return toast("Tối đa 12 giai đoạn.", "alert");
+  try {
+    await updateProjectInfo(PID, { phases: phases().concat([{ id: "ph" + Date.now().toString(36), name, due }]) });
+    e.target.reset(); toast("Đã thêm giai đoạn", "flag");
+    logActivity(PID, ME, "project", `đã thêm giai đoạn “${name}”`);
+  } catch (err) { toast(dbError(err), "alert"); }
+});
+
+/* =========================================================
+   Khởi động
+   ========================================================= */
 (async () => {
   if (!PID) { await initShell({ active: "dashboard" }); return showState("folder", "Không tìm thấy dự án", "Đường dẫn thiếu mã dự án."); }
   const r = await initShell({ active: "project:" + PID });
@@ -374,13 +669,19 @@ $("#btnDelete").addEventListener("click", async () => {
         tasks = list;
         const extra = [...new Set(list.map((t) => t.assigneeUid).concat(list.map((t) => t.createdBy)).filter((u) => u && !users[u]))];
         if (extra.length) Object.assign(users, await getUsers(extra));
-        renderTasks(); renderMembers();
+        renderTasks(); renderMembers(); renderPhaseEditor();
         const tid = params.get("task");
         if (tid && !openedFromLink) { openedFromLink = true; const t = tasks.find((x) => x.id === tid); if (t) openTask(t); }
       }, (e) => toast(dbError(e), "alert"));
+      unsubAct = watchActivity(PID, (list) => { activity = list; renderActivity(); }, (e) => console.warn("activity", e));
     } else renderTasks();
   }, (err) => {
     if (err.code === "permission-denied") showState("lock", "Bạn không có quyền xem dự án này", "Chỉ thành viên của dự án mới xem được. Hãy nhờ trưởng nhóm gửi lời mời.");
     else showState("alert", "Không tải được dự án", esc(dbError(err)));
   });
 })();
+
+/* Ô tìm kiếm / bộ lọc chỉ áp dụng cho các tab công việc */
+$$(".tabs .tab").forEach((tab) => tab.addEventListener("click", () => {
+  $(".tabs-row .toolbar").style.visibility = ["tKanban", "tList", "tCal"].includes(tab.dataset.tab) ? "visible" : "hidden";
+}));

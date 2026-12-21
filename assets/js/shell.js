@@ -3,7 +3,7 @@
    kiểm tra đăng nhập, dựng sidebar + topbar, danh sách dự án, lời mời.
    ========================================================= */
 import { currentUser, isConfigured, isAdmin, displayName, initials, logout } from "./auth.js";
-import { ensureUserDoc, watchMyProjects, watchMyInvites, ROLES } from "./data.js";
+import { ensureUserDoc, watchMyProjects, watchMyInvites, watchNotifications, markRead, markAllRead, clearNotifications, ROLES, tsMillis } from "./data.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const icon = (n, cls) => `<span class="ic ${cls || ""}" data-icon="${n}"></span>`;
@@ -21,6 +21,28 @@ export const rolePill = (role) => role && ROLES[role] ? `<span class="pill ${ROL
 const COVERS = ["", "t2", "t3", "t4"];
 const COVER_ICONS = ["folder", "kanban", "layers", "target", "rocket", "briefcase"];
 export function coverFor(id) { let h = 0; for (const c of String(id)) h = (h * 17 + c.charCodeAt(0)) >>> 0; return { cls: COVERS[h % COVERS.length], icon: COVER_ICONS[h % COVER_ICONS.length] }; }
+
+/* Thời gian tương đối */
+export function timeAgo(ts) {
+  const ms = tsMillis(ts);
+  if (!ms) return "vừa xong";
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 60) return "vừa xong";
+  if (s < 3600) return Math.floor(s / 60) + " phút trước";
+  if (s < 86400) return Math.floor(s / 3600) + " giờ trước";
+  if (s < 86400 * 7) return Math.floor(s / 86400) + " ngày trước";
+  return new Date(ms).toLocaleDateString("vi-VN");
+}
+const NOTIF = {
+  assign: { icon: "user-plus", cls: "ic-blue" },
+  review: { icon: "shield-check", cls: "ic-amber" },
+  approve: { icon: "check-circle", cls: "ic-green" },
+  return: { icon: "undo", cls: "ic-red" },
+  comment: { icon: "message", cls: "ic-purple" },
+  join: { icon: "users", cls: "ic-green" },
+  role: { icon: "shield", cls: "ic-purple" },
+  info: { icon: "bell", cls: "ic-purple" }
+};
 
 /* Hộp thoại xác nhận dùng chung */
 export function confirmBox(title, message, okText = "Xác nhận", danger = false) {
@@ -68,7 +90,14 @@ function renderTopbar(user, admin, slot) {
     <button class="icon-btn" data-toggle-sidebar aria-label="Thu gọn menu">${icon("menu")}</button>
     <div class="topbar-slot">${slot || ""}</div>
     <div class="spacer"></div>
-    <a class="icon-btn" href="dashboard.html#invites" aria-label="Lời mời">${icon("bell")}<span class="dot-badge" data-invite-dot hidden></span></a>
+    <div class="notif-wrap">
+      <button class="icon-btn" data-notif-btn aria-label="Thông báo">${icon("bell")}<span class="notif-count" data-notif-count hidden>0</span></button>
+      <div class="dropdown notif-panel" data-notif-panel>
+        <div class="np-head"><b>Thông báo</b><div><button class="link" data-read-all>Đánh dấu đã đọc</button></div></div>
+        <div class="np-list" data-notif-list><div class="np-empty">Đang tải...</div></div>
+        <div class="np-foot"><button class="link muted" data-clear-read>Xoá thông báo đã đọc</button></div>
+      </div>
+    </div>
     <div class="user-menu">
       <button class="user-chip" data-dd>
         <span class="avatar lg ${avatarCls(user.uid)}">${esc(initials(name))}</span>
@@ -79,6 +108,7 @@ function renderTopbar(user, admin, slot) {
         <div class="dd-email">${esc(user.email)}</div>
         <hr>
         <a href="dashboard.html">${icon("home", "ic-sm")}Tổng quan</a>
+        <a href="profile.html">${icon("user", "ic-sm")}Hồ sơ cá nhân</a>
         ${admin ? `<a href="admin.html">${icon("shield", "ic-sm")}Quản trị hệ thống</a>` : ""}
         <hr>
         <a href="login.html" data-logout>${icon("logout", "ic-sm")}Đăng xuất</a>
@@ -138,13 +168,40 @@ export async function initShell(opts = {}) {
     if (opts.onProjects) opts.onProjects(list);
   }, (err) => { navBox.innerHTML = `<div class="nav-empty">Không tải được dự án.</div>`; console.error(err); if (opts.onError) opts.onError(err); });
 
-  // Lời mời (realtime)
-  watchMyInvites(user.email, (inv) => {
-    const n = inv.length;
-    document.querySelectorAll("[data-invite-count]").forEach((el) => { el.textContent = n; el.hidden = !n; });
-    document.querySelectorAll("[data-invite-dot]").forEach((el) => (el.hidden = !n));
-    if (opts.onInvites) opts.onInvites(inv);
-  }, (err) => console.error("invites", err));
+  // Thông báo + lời mời (realtime)
+  const panel = top.querySelector("[data-notif-panel]");
+  top.querySelector("[data-notif-btn]").addEventListener("click", (e) => { e.stopPropagation(); dd.classList.remove("open"); panel.classList.toggle("open"); });
+  panel.addEventListener("click", (e) => e.stopPropagation());
+  document.addEventListener("click", () => panel.classList.remove("open"));
+  let invites = [], notes = [];
+  const renderNotif = () => {
+    const unread = notes.filter((n) => !n.read).length + invites.length;
+    const badge = top.querySelector("[data-notif-count]");
+    badge.textContent = unread > 9 ? "9+" : unread; badge.hidden = !unread;
+    const list = top.querySelector("[data-notif-list]");
+    const inv = invites.map((i) => `<a class="np-item unread" href="dashboard.html#invites">
+        <span class="np-ic ic-invite">${icon("mail", "ic-sm")}</span>
+        <span class="np-body"><span><b>${esc(i.invitedByName || "Trưởng nhóm")}</b> mời bạn tham gia <b>${esc(i.projectName)}</b></span><small>${timeAgo(i.createdAt)} · Lời mời</small></span></a>`);
+    const ns = notes.slice(0, 30).map((n) => {
+      const t = NOTIF[n.type] || NOTIF.info;
+      const href = n.projectId ? `project.html?id=${encodeURIComponent(n.projectId)}${n.taskId ? "&task=" + encodeURIComponent(n.taskId) : ""}` : "dashboard.html";
+      return `<a class="np-item ${n.read ? "" : "unread"}" href="${href}" data-nid="${esc(n.id)}">
+        <span class="np-ic ${t.cls}">${icon(t.icon, "ic-sm")}</span>
+        <span class="np-body"><span><b>${esc(n.fromName || "")}</b> ${esc(n.text)}</span><small>${timeAgo(n.createdAt)}</small></span></a>`;
+    });
+    list.innerHTML = inv.concat(ns).join("") || `<div class="np-empty">${icon("bell", "ic-lg")}<span>Chưa có thông báo nào</span></div>`;
+    paint(list);
+    list.querySelectorAll("[data-nid]").forEach((a) => a.addEventListener("click", () => { const n = notes.find((x) => x.id === a.dataset.nid); if (n && !n.read) markRead(n.id).catch(() => {}); }));
+    document.querySelectorAll("[data-invite-count]").forEach((el) => { el.textContent = invites.length; el.hidden = !invites.length; });
+  };
+  top.querySelector("[data-read-all]").addEventListener("click", () => markAllRead(notes).catch((e) => toast("Không cập nhật được thông báo", "alert")));
+  top.querySelector("[data-clear-read]").addEventListener("click", () => {
+    const read = notes.filter((n) => n.read);
+    if (!read.length) return toast("Không có thông báo đã đọc", "info");
+    clearNotifications(read).then(() => toast("Đã xoá thông báo đã đọc", "trash")).catch(() => toast("Không xoá được thông báo", "alert"));
+  });
+  watchMyInvites(user.email, (inv) => { invites = inv; renderNotif(); if (opts.onInvites) opts.onInvites(inv); }, (err) => console.error("invites", err));
+  watchNotifications(user.uid, (list) => { notes = list; renderNotif(); }, (err) => console.error("notifications", err));
 
   document.documentElement.classList.remove("auth-pending");
   return { user, admin };

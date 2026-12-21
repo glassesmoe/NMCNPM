@@ -92,11 +92,21 @@ export async function createProject(user, { name, description, startDate, endDat
 export const updateProjectInfo = (pid, patch) => updateDoc(doc(db, "projects", pid), patch);
 
 export async function deleteProject(pid) {
+  const refs = [];
   const tasks = await getDocs(collection(db, "projects", pid, "tasks"));
-  const batch = writeBatch(db);
-  tasks.docs.forEach((d) => batch.delete(d.ref));
-  batch.delete(doc(db, "projects", pid));
-  await batch.commit();
+  for (const t of tasks.docs) {
+    const cs = await getDocs(collection(db, "projects", pid, "tasks", t.id, "comments"));
+    cs.docs.forEach((c) => refs.push(c.ref));
+    refs.push(t.ref);
+  }
+  (await getDocs(collection(db, "projects", pid, "activity"))).docs.forEach((a) => refs.push(a.ref));
+  // Firestore giới hạn 500 thao tác / batch
+  for (let i = 0; i < refs.length; i += 450) {
+    const b = writeBatch(db);
+    refs.slice(i, i + 450).forEach((r) => b.delete(r));
+    await b.commit();
+  }
+  await deleteDoc(doc(db, "projects", pid));
 }
 
 export const changeRole = (pid, uid, role) =>
@@ -156,12 +166,71 @@ export function watchTasks(pid, cb, onErr) {
 export const createTask = (pid, user, data) => addDoc(collection(db, "projects", pid, "tasks"), {
   title: data.title.trim(), description: (data.description || "").trim(),
   status: data.status || "todo", priority: data.priority || "mid", due: data.due || "",
-  assigneeUid: data.assigneeUid || null,
+  assigneeUid: data.assigneeUid || null, phaseId: data.phaseId || "",
   createdBy: user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: user.uid
 });
 export const updateTask = (pid, tid, user, patch) =>
   updateDoc(doc(db, "projects", pid, "tasks", tid), { ...patch, updatedAt: serverTimestamp(), updatedBy: user.uid });
-export const deleteTask = (pid, tid) => deleteDoc(doc(db, "projects", pid, "tasks", tid));
+export async function deleteTask(pid, tid) {
+  const cs = await getDocs(collection(db, "projects", pid, "tasks", tid, "comments"));
+  const b = writeBatch(db);
+  cs.docs.forEach((c) => b.delete(c.ref));
+  b.delete(doc(db, "projects", pid, "tasks", tid));
+  await b.commit();
+}
+
+/* ---------- Bình luận & đính kèm (link) ---------- */
+export function watchComments(pid, tid, cb, onErr) {
+  return onSnapshot(collection(db, "projects", pid, "tasks", tid, "comments"),
+    (s) => cb(snapList(s).sort((a, b) => tsMillis(a.createdAt) - tsMillis(b.createdAt))), onErr);
+}
+export const addComment = (pid, tid, user, text, links) => addDoc(collection(db, "projects", pid, "tasks", tid, "comments"), {
+  text: (text || "").trim(), links: links || [], authorUid: user.uid, authorName: displayName(user), createdAt: serverTimestamp()
+});
+export const deleteComment = (pid, tid, cid) => deleteDoc(doc(db, "projects", pid, "tasks", tid, "comments", cid));
+
+/* ---------- Thông báo ---------- */
+export function watchNotifications(uid, cb, onErr) {
+  return onSnapshot(query(collection(db, "notifications"), where("toUid", "==", uid)),
+    (s) => cb(snapList(s).sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt))), onErr);
+}
+/** Gửi thông báo cho nhiều người (bỏ qua chính mình, bỏ trùng). Lỗi không chặn thao tác chính. */
+export async function notify(user, toUids, data) {
+  const targets = [...new Set(toUids.filter((u) => u && u !== user.uid))];
+  if (!targets.length) return;
+  const batch = writeBatch(db);
+  targets.forEach((to) => batch.set(doc(collection(db, "notifications")), {
+    toUid: to, fromUid: user.uid, fromName: displayName(user), read: false, createdAt: serverTimestamp(),
+    type: data.type, text: data.text, projectId: data.projectId, taskId: data.taskId || null
+  }));
+  try { await batch.commit(); } catch (e) { console.warn("notify", e); }
+}
+export const markRead = (nid) => updateDoc(doc(db, "notifications", nid), { read: true });
+export async function markAllRead(list) {
+  const unread = list.filter((n) => !n.read);
+  if (!unread.length) return;
+  const batch = writeBatch(db);
+  unread.forEach((n) => batch.update(doc(db, "notifications", n.id), { read: true }));
+  await batch.commit();
+}
+export async function clearNotifications(list) {
+  const batch = writeBatch(db);
+  list.forEach((n) => batch.delete(doc(db, "notifications", n.id)));
+  await batch.commit();
+}
+
+/* ---------- Nhật ký hoạt động ---------- */
+export function watchActivity(pid, cb, onErr) {
+  return onSnapshot(collection(db, "projects", pid, "activity"),
+    (s) => cb(snapList(s).sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt))), onErr);
+}
+export async function logActivity(pid, user, type, text) {
+  try {
+    await addDoc(collection(db, "projects", pid, "activity"), {
+      type, text, actorUid: user.uid, actorName: displayName(user), createdAt: serverTimestamp()
+    });
+  } catch (e) { console.warn("activity", e); }
+}
 
 /* ---------- Lỗi Firestore → tiếng Việt ---------- */
 export function dbError(err) {

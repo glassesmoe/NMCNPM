@@ -33,6 +33,13 @@ service cloud.firestore {
         && timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])) > request.time;
     }
 
+    // Hạn chót công việc không vượt quá hạn chót dự án
+    function validDue(pid) {
+      return request.resource.data.get('due', '') == ''
+        || projectData(pid).get('endDate', '') == ''
+        || request.resource.data.due <= projectData(pid).endDate;
+    }
+
     function invitePath(pid) { return /databases/$(database)/documents/invitations/$(pid + '_' + myEmail()); }
     function hasInvite(pid)  { return exists(invitePath(pid)) && get(invitePath(pid)).data.status == 'PENDING'; }
 
@@ -86,7 +93,7 @@ service cloud.firestore {
         allow read: if signedIn() && (roleOf(pid) != '' || isAdmin());
 
         // LEADER tạo mọi việc; MEMBER chỉ tự tạo việc giao cho mình
-        allow create: if signedIn() && (
+        allow create: if signedIn() && validDue(pid) && (
           roleOf(pid) == 'LEADER'
           || (roleOf(pid) == 'MEMBER'
             && request.resource.data.assigneeUid == uid()
@@ -96,7 +103,7 @@ service cloud.firestore {
         // LEADER sửa tất cả (kể cả nghiệm thu → done);
         // MEMBER chỉ đổi trạng thái việc của mình giữa todo / progress / review
         allow update: if signedIn() && (
-          roleOf(pid) == 'LEADER'
+          (roleOf(pid) == 'LEADER' && validDue(pid))
           || (roleOf(pid) == 'MEMBER'
             && resource.data.assigneeUid == uid()
             && changed().hasOnly(['status', 'updatedAt', 'updatedBy'])
@@ -104,7 +111,41 @@ service cloud.firestore {
             && request.resource.data.status in ['todo', 'progress', 'review']));
 
         allow delete: if signedIn() && (roleOf(pid) == 'LEADER' || isAdmin());
+
+        // ---------- Bình luận & đính kèm link ----------
+        match /comments/{cid} {
+          allow read: if signedIn() && (roleOf(pid) != '' || isAdmin());
+          allow create: if signedIn()
+            && roleOf(pid) in ['LEADER', 'MEMBER']
+            && request.resource.data.authorUid == uid()
+            && request.resource.data.text is string
+            && request.resource.data.text.size() <= 2000
+            && request.resource.data.links is list
+            && request.resource.data.links.size() <= 5
+            && (request.resource.data.text.size() > 0 || request.resource.data.links.size() > 0);
+          allow delete: if signedIn() && (resource.data.authorUid == uid() || roleOf(pid) == 'LEADER' || isAdmin());
+        }
       }
+
+      // ---------- Nhật ký hoạt động ----------
+      match /activity/{aid} {
+        allow read: if signedIn() && (roleOf(pid) != '' || isAdmin());
+        allow create: if signedIn() && roleOf(pid) != '' && request.resource.data.actorUid == uid();
+        allow delete: if signedIn() && (roleOf(pid) == 'LEADER' || isAdmin());
+      }
+    }
+
+    // ---------- Thông báo ----------
+    // Chỉ gửi cho người cùng dự án; người nhận đọc, đánh dấu đã đọc, xoá
+    match /notifications/{nid} {
+      allow read, delete: if signedIn() && resource.data.toUid == uid();
+      allow update: if signedIn() && resource.data.toUid == uid() && changed().hasOnly(['read']);
+      allow create: if signedIn()
+        && request.resource.data.fromUid == uid()
+        && request.resource.data.toUid != uid()
+        && request.resource.data.read == false
+        && roleOf(request.resource.data.projectId) != ''
+        && projectData(request.resource.data.projectId).members.get(request.resource.data.toUid, '') != '';
     }
 
     // ---------- Lời mời ----------

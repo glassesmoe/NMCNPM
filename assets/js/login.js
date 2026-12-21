@@ -9,7 +9,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function nextPage(user) {
   const n = params.get("next") || "";
   // chỉ cho phép trang nội bộ, có thể kèm ?id=... (vd: project.html?id=abc)
-  if (/^(dashboard|project|admin)\.html(\?id=[A-Za-z0-9_-]+)?$/.test(n)) {
+  if (/^(dashboard|project|admin|profile)\.html(\?id=[A-Za-z0-9_-]+)?$/.test(n)) {
     if (n.startsWith("admin.html") && homeFor(user) !== "admin.html") return "dashboard.html";
     return n;
   }

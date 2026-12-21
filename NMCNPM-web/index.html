@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TaskManager – Quản lý công việc & tiến độ dự án</title>
+  <meta name="description" content="TaskManager – hệ thống quản lý công việc và tiến độ dự án cho nhóm nhỏ.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="guest">
+<div class="guest">
+
+  <!-- Header -->
+  <header class="guest-top">
+    <a href="index.html" class="logo">
+      <span class="logo-mark"><span class="ic" data-icon="logo"></span></span>
+      <span class="logo-name">TaskManager</span>
+      <span class="mvp">MVP</span>
+    </a>
+    <div class="spacer"></div>
+    <label class="search" style="width:280px">
+      <span class="ic ic-sm" data-icon="search"></span>
+      <input id="pubSearch" type="search" placeholder="Tìm dự án công khai...">
+    </label>
+    <button class="btn btn-primary" data-open="roleModal">
+      <span class="ic ic-sm" data-icon="login"></span><span class="btn-text">Đăng nhập</span>
+    </button>
+  </header>
+
+  <div class="guest-body">
+
+    <!-- Điều hướng trái -->
+    <nav class="guest-nav">
+      <a href="#" class="active"><span class="ic" data-icon="home"></span>Trang chủ</a>
+      <a href="#"><span class="ic" data-icon="folder"></span>Dự án công khai</a>
+      <a href="#"><span class="ic" data-icon="compass"></span>Hướng dẫn</a>
+      <a href="#"><span class="ic" data-icon="search"></span>Tìm kiếm</a>
+      <a href="#"><span class="ic" data-icon="info"></span>Giới thiệu</a>
+      <div class="bottom">
+        <a href="#"><span class="ic" data-icon="help"></span>Trợ giúp</a>
+        <a href="#"><span class="ic" data-icon="mail"></span>Liên hệ</a>
+      </div>
+    </nav>
+
+    <!-- Nội dung chính -->
+    <main>
+      <section class="hero">
+        <div>
+          <span class="pill pill-purple no-dot" style="margin-bottom:14px">✦ Quản lý theo phương pháp Kanban</span>
+          <h1>Quản lý công việc <span class="grad-text">dễ dàng</span> cùng TaskManager</h1>
+          <p>Theo dõi công việc, quản lý dự án và làm việc nhóm hiệu quả – mọi thứ trên một bảng trực quan.</p>
+          <div class="ctas">
+            <a href="#public" class="btn btn-primary">Xem dự án công khai</a>
+            <a href="#features" class="btn btn-outline">Tìm hiểu thêm</a>
+          </div>
+          <div class="trust">
+            <div class="avatars"><span class="avatar c1">LA</span><span class="avatar c2">QH</span><span class="avatar c3">MA</span><span class="avatar c4">TV</span></div>
+            <span><b style="color:var(--ink)">120+</b> nhóm đang sử dụng</span>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="blob-ring"></div>
+          <div class="blob"></div>
+          <div class="mini-board">
+            <div class="mb-title">Công việc hôm nay <span class="accent">3/4</span></div>
+            <div class="mb-item ok"><span class="ck"><span class="ic ic-xs" data-icon="check"></span></span><span>Phân tích yêu cầu</span></div>
+            <div class="mb-item ok"><span class="ck"><span class="ic ic-xs" data-icon="check"></span></span><span>Thiết kế CSDL</span></div>
+            <div class="mb-item ok"><span class="ck"><span class="ic ic-xs" data-icon="check"></span></span><span>Thiết kế giao diện</span></div>
+            <div class="mb-item"><span class="ck"></span><span>Kiểm thử hệ thống</span></div>
+          </div>
+          <div class="float-chip c-a"><span class="fi"><span class="ic ic-sm" data-icon="kanban"></span></span><div><b>4 cột</b>Kanban</div></div>
+          <div class="float-chip c-b"><span class="fi"><span class="ic ic-sm" data-icon="users"></span></span><div><b>Realtime</b>Làm việc nhóm</div></div>
+        </div>
+      </section>
+
+      <section id="public">
+        <div class="section-head">
+          <div>
+            <h2>Dự án <span class="grad-text">công khai</span></h2>
+            <p>Khám phá các dự án công khai để xem tiến độ và thông tin.</p>
+          </div>
+          <a href="#" class="link" data-toast="Đăng nhập để xem toàn bộ dự án">Xem tất cả <span class="ic ic-sm" data-icon="chevron-right"></span></a>
+        </div>
+        <div class="pub-grid">
+          <article class="pub">
+            <div class="pub-cover g1"><span class="tag">Công nghệ thông tin</span><span class="ic" data-icon="cart"></span></div>
+            <div class="pub-body">
+              <h3>Website bán hàng</h3>
+              <p>Xây dựng website bán hàng online với giỏ hàng và thanh toán.</p>
+              <div class="pub-meta"><span><span class="ic ic-xs" data-icon="users"></span>12 thành viên</span><span class="accent">Công khai</span></div>
+              <div class="pub-prog"><div class="progress"><span style="width:60%"></span></div>60%</div>
+            </div>
+          </article>
+          <article class="pub">
+            <div class="pub-cover g2"><span class="tag">Phần mềm</span><span class="ic" data-icon="kanban"></span></div>
+            <div class="pub-body">
+              <h3>Ứng dụng quản lý công việc</h3>
+              <p>Ứng dụng giúp quản lý và phân công công việc theo nhóm.</p>
+              <div class="pub-meta"><span><span class="ic ic-xs" data-icon="users"></span>8 thành viên</span><span class="accent">Công khai</span></div>
+              <div class="pub-prog"><div class="progress"><span style="width:45%"></span></div>45%</div>
+            </div>
+          </article>
+          <article class="pub">
+            <div class="pub-cover g3"><span class="tag">Giáo dục</span><span class="ic" data-icon="graduation"></span></div>
+            <div class="pub-body">
+              <h3>Hệ thống đào tạo trực tuyến</h3>
+              <p>Nền tảng học trực tuyến với khoá học và bài kiểm tra.</p>
+              <div class="pub-meta"><span><span class="ic ic-xs" data-icon="users"></span>15 thành viên</span><span class="accent">Công khai</span></div>
+              <div class="pub-prog"><div class="progress"><span style="width:30%"></span></div>30%</div>
+            </div>
+          </article>
+          <article class="pub">
+            <div class="pub-cover g4"><span class="tag">Nhân sự</span><span class="ic" data-icon="briefcase"></span></div>
+            <div class="pub-body">
+              <h3>Quản lý nhân sự</h3>
+              <p>Hệ thống quản lý thông tin nhân sự và chấm công.</p>
+              <div class="pub-meta"><span><span class="ic ic-xs" data-icon="users"></span>6 thành viên</span><span class="accent">Công khai</span></div>
+              <div class="pub-prog"><div class="progress"><span style="width:70%"></span></div>70%</div>
+            </div>
+          </article>
+        </div>
+        <p id="pubEmpty" class="empty" style="display:none">Không tìm thấy dự án phù hợp.</p>
+      </section>
+
+      <section id="features" class="features">
+        <div class="feature"><span class="fi"><span class="ic" data-icon="search"></span></span><div><b>Tìm kiếm dễ dàng</b><small>Tìm dự án hoặc công việc bạn quan tâm nhanh chóng.</small></div></div>
+        <div class="feature"><span class="fi"><span class="ic" data-icon="eye"></span></span><div><b>Xem tiến độ</b><small>Theo dõi tiến độ dự án công khai theo thời gian thực.</small></div></div>
+        <div class="feature"><span class="fi"><span class="ic" data-icon="users"></span></span><div><b>Làm việc nhóm</b><small>Hợp tác và trao đổi cùng các thành viên.</small></div></div>
+        <div class="feature"><span class="fi"><span class="ic" data-icon="shield-check"></span></span><div><b>Bảo mật & an toàn</b><small>Dữ liệu được bảo mật, an toàn và tin cậy.</small></div></div>
+      </section>
+
+      <section class="cta-band">
+        <div>
+          <h3>Bạn đã có tài khoản?</h3>
+          <p>Đăng nhập để sử dụng đầy đủ các tính năng của hệ thống.</p>
+        </div>
+        <button class="btn" data-open="roleModal">Đăng nhập ngay <span class="ic ic-sm" data-icon="chevron-right"></span></button>
+      </section>
+    </main>
+
+    <!-- Cột phải -->
+    <aside class="aside-stack">
+      <div class="card guide">
+        <div class="card-head"><h2>Hướng dẫn sử dụng</h2></div>
+        <a href="#" data-toast="Hướng dẫn: Bắt đầu sử dụng"><span class="gi"><span class="ic" data-icon="rocket"></span></span><div><b>Bắt đầu sử dụng</b><small>Hướng dẫn cho người mới</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
+        <a href="#" data-toast="Hướng dẫn: Quản lý dự án"><span class="gi"><span class="ic" data-icon="folder"></span></span><div><b>Quản lý dự án</b><small>Tạo và quản lý dự án công khai</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
+        <a href="#" data-toast="Hướng dẫn: Theo dõi công việc"><span class="gi"><span class="ic" data-icon="list"></span></span><div><b>Theo dõi công việc</b><small>Xem và theo dõi tiến độ</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
+        <a href="#" data-toast="Hướng dẫn: Làm việc nhóm"><span class="gi"><span class="ic" data-icon="users"></span></span><div><b>Làm việc nhóm</b><small>Mời thành viên và phân quyền</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
+      </div>
+      <div class="card card-pad">
+        <h2 style="font-size:17px;margin-bottom:14px">Liên hệ hỗ trợ</h2>
+        <div class="contact">
+          <div><span class="ic ic-sm" data-icon="mail"></span><span>support@taskmanager.com</span></div>
+          <div><span class="ic ic-sm" data-icon="phone"></span><span>0123 456 789<br><span class="muted">8:00 – 17:00, Thứ 2 – Thứ 6</span></span></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- Chọn vai trò (demo đăng nhập) -->
+<div class="modal-backdrop" id="roleModal">
+  <div class="modal" role="dialog" aria-labelledby="roleTitle">
+    <h3 id="roleTitle">Đăng nhập (bản demo)</h3>
+    <p class="sub">Chọn vai trò để xem giao diện tương ứng.</p>
+    <div class="role-list">
+      <a class="role-opt" href="admin.html"><span class="ri"><span class="ic" data-icon="shield"></span></span><div><b>Quản trị viên</b><small>Quản lý người dùng, hệ thống</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
+      <a class="role-opt" href="leader.html"><span class="ri"><span class="ic" data-icon="target"></span></span><div><b>Trưởng nhóm (Leader)</b><small>Tạo dự án, phân công, kiểm duyệt</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
+      <a class="role-opt" href="member.html"><span class="ri"><span class="ic" data-icon="kanban"></span></span><div><b>Thành viên (Member)</b><small>Bảng Kanban công việc của tôi</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
+      <a class="role-opt" href="viewer.html"><span class="ri"><span class="ic" data-icon="eye"></span></span><div><b>Người xem (Viewer)</b><small>Xem tiến độ – chỉ đọc</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
+    </div>
+    <div class="modal-actions"><button class="btn btn-ghost" data-close>Đóng</button></div>
+  </div>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

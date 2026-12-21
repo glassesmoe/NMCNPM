@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Công việc của tôi – TaskManager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="member">
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <a href="index.html" class="logo"><span class="logo-mark"><span class="ic" data-icon="logo"></span></span><span class="logo-name">TaskManager</span><span class="mvp">MVP</span></a>
+    </div>
+    <nav class="nav">
+      <a href="#" class="active"><span class="ic" data-icon="home"></span><span>Công việc của tôi</span></a>
+      <a href="#"><span class="ic" data-icon="folder"></span><span>Dự án của tôi</span></a>
+      <a href="#tao-cong-viec" data-add="todo"><span class="ic" data-icon="plus-circle"></span><span>Tạo công việc</span></a>
+      <a href="#"><span class="ic" data-icon="users"></span><span>Thành viên</span></a>
+      <a href="#"><span class="ic" data-icon="bell"></span><span>Thông báo</span><span class="count">4</span></a>
+      <a href="#"><span class="ic" data-icon="settings"></span><span>Cài đặt</span></a>
+    </nav>
+    <div class="nav-foot">
+      <a href="#" data-toast="Trung tâm trợ giúp"><span class="ic" data-icon="help"></span><span>Trợ giúp</span></a>
+      <a href="index.html"><span class="ic" data-icon="logout"></span><span>Đăng xuất</span></a>
+    </div>
+  </aside>
+  <div class="scrim"></div>
+
+  <header class="topbar">
+    <button class="icon-btn" data-toggle-sidebar aria-label="Thu gọn menu"><span class="ic" data-icon="menu"></span></button>
+    <div class="spacer"></div>
+    <label class="search"><span class="ic ic-sm" data-icon="search"></span><input id="topSearch" type="search" placeholder="Tìm kiếm dự án, công việc..."></label>
+    <button class="icon-btn" data-toast="Bạn có 4 thông báo mới" data-toast-icon="bell" aria-label="Thông báo"><span class="ic" data-icon="bell"></span><span class="dot-badge"></span></button>
+    <div class="user-menu">
+      <button class="user-chip" data-dropdown="userDd">
+        <span class="avatar lg c3">MB</span>
+        <span class="who"><b>Trần Minh B</b><small>Thành viên</small></span>
+        <span class="ic ic-sm muted" data-icon="chevron-down"></span>
+      </button>
+      <div class="dropdown" id="userDd">
+        <a href="#" data-toast="Hồ sơ cá nhân"><span class="ic ic-sm" data-icon="user"></span>Hồ sơ</a>
+        <button id="resetBoard"><span class="ic ic-sm" data-icon="layers"></span>Khôi phục dữ liệu mẫu</button>
+        <hr>
+        <a href="index.html"><span class="ic ic-sm" data-icon="logout"></span>Đăng xuất</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Xin chào, <span class="grad-text">Trần Minh B</span></h1>
+        <p>Đây là danh sách công việc được giao cho bạn từ các dự án. Kéo thả thẻ để cập nhật trạng thái.</p>
+      </div>
+    </div>
+
+    <section class="stats cols-4">
+      <div class="stat">
+        <div class="stat-top"><span class="stat-label">Tổng công việc</span><span class="stat-icon"><span class="ic" data-icon="list"></span></span></div>
+        <div class="stat-value" id="stTotal">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-label">Đang thực hiện</span><span class="stat-icon blue"><span class="ic" data-icon="clock"></span></span></div>
+        <div class="stat-value" id="stDoing">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-label">Đã hoàn thành</span><span class="stat-icon green"><span class="ic" data-icon="check-circle"></span></span></div>
+        <div class="stat-value" id="stDone">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-label">Quá hạn</span><span class="stat-icon red"><span class="ic" data-icon="alert"></span></span></div>
+        <div class="stat-value" id="stLate">0</div>
+      </div>
+    </section>
+
+    <div class="tabs-row">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="pKanban">Kanban</button>
+        <button class="tab" data-tab="pList">Danh sách</button>
+        <button class="tab" data-tab="pCal">Lịch</button>
+      </div>
+      <div class="toolbar">
+        <label class="search" style="width:230px"><span class="ic ic-sm" data-icon="search"></span><input id="taskSearch" type="search" placeholder="Tìm kiếm công việc..."></label>
+        <select id="prioFilter" class="select" aria-label="Bộ lọc">
+          <option value="all">Bộ lọc: Tất cả</option>
+          <option value="high">Ưu tiên Cao</option>
+          <option value="mid">Ưu tiên Trung bình</option>
+          <option value="low">Ưu tiên Thấp</option>
+        </select>
+        <select id="sortBy" class="select" aria-label="Sắp xếp">
+          <option value="default">Sắp xếp: Mặc định</option>
+          <option value="due">Hạn chót gần nhất</option>
+          <option value="priority">Ưu tiên cao trước</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Kanban -->
+    <section class="tab-panel active" id="pKanban">
+      <div class="kanban">
+        <div class="col" data-status="todo">
+          <div class="col-head"><span class="bar" style="background:#a99fc4"></span>To-Do<span class="num">0</span></div>
+          <div class="col-body"></div>
+          <button class="add-task" data-add="todo"><span class="ic ic-sm" data-icon="plus"></span>Thêm công việc</button>
+        </div>
+        <div class="col" data-status="progress">
+          <div class="col-head"><span class="bar" style="background:#8b3dff"></span>In Progress<span class="num">0</span></div>
+          <div class="col-body"></div>
+          <button class="add-task" data-add="progress"><span class="ic ic-sm" data-icon="plus"></span>Thêm công việc</button>
+        </div>
+        <div class="col" data-status="review">
+          <div class="col-head"><span class="bar" style="background:#f2a20c"></span>In Review<span class="num">0</span></div>
+          <div class="col-body"></div>
+          <button class="add-task" data-add="review"><span class="ic ic-sm" data-icon="plus"></span>Thêm công việc</button>
+        </div>
+        <div class="col" data-status="done">
+          <div class="col-head"><span class="bar" style="background:#16b27c"></span>Done<span class="num">0</span></div>
+          <div class="col-body"></div>
+          <button class="add-task" data-add="done"><span class="ic ic-sm" data-icon="plus"></span>Thêm công việc</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Danh sách -->
+    <section class="tab-panel" id="pList">
+      <div class="card" style="overflow-x:auto">
+        <table class="table list-table">
+          <thead><tr><th>Công việc</th><th>Dự án</th><th>Trạng thái</th><th>Ưu tiên</th><th>Hạn chót</th><th>Người thực hiện</th></tr></thead>
+          <tbody id="listBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Lịch -->
+    <section class="tab-panel" id="pCal">
+      <div class="card card-pad">
+        <div class="cal-head">
+          <h3>Tháng 8, 2026</h3>
+          <div style="display:flex;gap:8px">
+            <span class="pill pill-red">Cao</span><span class="pill pill-amber">Trung bình</span><span class="pill pill-green">Thấp</span>
+          </div>
+        </div>
+        <div class="cal" id="calGrid"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Thêm công việc -->
+<div class="modal-backdrop" id="taskModal">
+  <form class="modal" id="taskForm">
+    <h3>Thêm công việc</h3>
+    <p class="sub">Công việc mới sẽ xuất hiện trên bảng Kanban.</p>
+    <div class="field"><label for="fTitle">Tên công việc</label><input id="fTitle" placeholder="VD: Viết tài liệu API" required></div>
+    <div class="field"><label for="fProject">Dự án</label>
+      <select id="fProject"><option>Website bán hàng</option><option>Dự án Marketing</option><option>Dự án nhân sự</option></select>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="fDue">Hạn chót</label><input id="fDue" type="date" value="2026-08-25"></div>
+      <div class="field"><label for="fPriority">Ưu tiên</label>
+        <select id="fPriority"><option value="high">Cao</option><option value="mid" selected>Trung bình</option><option value="low">Thấp</option></select>
+      </div>
+    </div>
+    <div class="field"><label for="fStatus">Trạng thái</label>
+      <select id="fStatus"><option value="todo">To-Do</option><option value="progress">In Progress</option><option value="review">In Review</option><option value="done">Done</option></select>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Huỷ</button>
+      <button type="submit" class="btn btn-primary">Thêm công việc</button>
+    </div>
+  </form>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

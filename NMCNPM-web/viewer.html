@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Người xem – TaskManager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="viewer">
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <a href="index.html" class="logo"><span class="logo-mark"><span class="ic" data-icon="logo"></span></span><span class="logo-name">TaskManager</span><span class="mvp">MVP</span></a>
+    </div>
+    <nav class="nav">
+      <a href="#" class="active"><span class="ic" data-icon="home"></span><span>Tổng quan</span></a>
+      <a href="#"><span class="ic" data-icon="kanban"></span><span>Bảng tiến độ</span></a>
+      <a href="#"><span class="ic" data-icon="chart"></span><span>Báo cáo</span></a>
+      <a href="#"><span class="ic" data-icon="list"></span><span>Danh sách task</span></a>
+      <a href="#"><span class="ic" data-icon="folder"></span><span>Dự án</span></a>
+    </nav>
+    <div class="nav-foot">
+      <a href="#" data-toast="Trung tâm trợ giúp"><span class="ic" data-icon="help"></span><span>Trợ giúp</span></a>
+      <a href="index.html"><span class="ic" data-icon="logout"></span><span>Đăng xuất</span></a>
+    </div>
+  </aside>
+  <div class="scrim"></div>
+
+  <header class="topbar">
+    <button class="icon-btn" data-toggle-sidebar aria-label="Thu gọn menu"><span class="ic" data-icon="menu"></span></button>
+    <div class="spacer"></div>
+    <span class="readonly-badge"><span class="ic ic-sm" data-icon="eye"></span>Chế độ xem (Read-only)</span>
+    <div class="user-menu">
+      <button class="user-chip" data-dropdown="userDd">
+        <span class="avatar lg c4">NX</span>
+        <span class="who"><b>Người xem</b><small>Viewer</small></span>
+        <span class="ic ic-sm muted" data-icon="chevron-down"></span>
+      </button>
+      <div class="dropdown" id="userDd">
+        <a href="#" data-toast="Hồ sơ cá nhân"><span class="ic ic-sm" data-icon="user"></span>Hồ sơ</a>
+        <hr>
+        <a href="index.html"><span class="ic ic-sm" data-icon="logout"></span>Đăng xuất</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Tổng quan</h1>
+        <p>Theo dõi tiến độ dự án và xem chi tiết công việc.</p>
+      </div>
+    </div>
+
+    <section class="grid-main-side">
+      <!-- Bảng tiến độ (chỉ đọc) -->
+      <div class="card board-card">
+        <div class="card-title">
+          <h2>Bảng tiến độ dự án</h2>
+          <span class="pill pill-red no-dot"><span class="ic ic-xs" data-icon="lock"></span>Chế độ xem (Read-only)</span>
+        </div>
+        <div class="kanban cols-3">
+          <div class="col">
+            <div class="col-head"><span class="bar" style="background:#a99fc4"></span>Chưa làm<span class="num">4</span></div>
+            <div class="col-body">
+              <article class="task readonly p-low">
+                <div class="task-top"><h4>Nghiên cứu thị trường</h4></div>
+                <p class="desc">Thu thập dữ liệu và phân tích đối thủ cạnh tranh.</p>
+                <div class="row"><span class="ic ic-sm" data-icon="calendar"></span>25/07/2026</div>
+                <div class="task-foot"><span class="person"><span class="avatar c1">LA</span>Lan Anh</span></div>
+              </article>
+              <article class="task readonly p-mid">
+                <div class="task-top"><h4>Viết nội dung website</h4></div>
+                <p class="desc">Chuẩn bị nội dung giới thiệu dự án.</p>
+                <div class="row"><span class="ic ic-sm" data-icon="calendar"></span>28/08/2026</div>
+                <div class="task-foot"><span class="person"><span class="avatar c2">MH</span>Minh Hùng</span></div>
+              </article>
+              <article class="task readonly p-low">
+                <div class="task-top"><h4>Thiết kế logo</h4></div>
+                <p class="desc">Tạo 2–3 phương án về logo.</p>
+                <div class="row"><span class="ic ic-sm" data-icon="calendar"></span>02/09/2026</div>
+                <div class="task-foot"><span class="person"><span class="avatar c3">MP</span>Mai Phương</span></div>
+              </article>
+              <article class="task readonly p-high">
+                <div class="task-top"><h4>Chuẩn bị tài liệu thuyết trình</h4></div>
+                <p class="desc">Tổng hợp số liệu, nội dung và làm slide.</p>
+                <div class="row"><span class="ic ic-sm" data-icon="calendar"></span>05/09/2026</div>
+                <div class="task-foot"><span class="person"><span class="avatar c4">TV</span>Trúc Vy</span></div>
+              </article>
+            </div>
+          </div>
+          <div class="col">
+            <div class="col-head"><span class="bar" style="background:#8b3dff"></span>Đang làm<span class="num">3</span></div>
+            <div class="col-body">
+              <article class="task readonly p-high">
+                <div class="task-top"><h4>Phát triển tính năng</h4></div>
+                <p class="desc">Lập trình module đăng nhập.</p>
+                <div class="row"><span class="ic ic-sm" data-icon="calendar"></span>20/08/2026</div>
+                <div class="task-foot"><span class="person"><span class="avatar c5">QH</span>Quang Huy</span></div>
+              </article>
+              <article class="task readonly p-mid">
+                <div class="task-top"><h4>Thiết kế giao diện</h4></div>
+                <p class="desc">UI/UX cho trang chủ.</p>
+                <div class="row"><span class="ic ic-sm" data-icon="calendar"></span>22/08/2026</div>
+                <div class="task-foot"><span class="person"><span class="avatar c2">LD</span>Linh Đan</span></div>
+              </article>
+              <article class="task readonly p-mid">
+                <div class="task-top"><h4>Kiểm thử hệ thống</h4></div>
+                <p class="desc">Test chức năng và sửa lỗi.</p>
+                <div class="row"><span class="ic ic-sm" data-icon="calendar"></span>26/08/2026</div>
+                <div class="task-foot"><span class="person"><span class="avatar c1">TK</span>Tuấn Khang</span></div>
+              </article>
+            </div>
+          </div>
+          <div class="col">
+            <div class="col-head"><span class="bar" style="background:#16b27c"></span>Hoàn thành<span class="num">2</span></div>
+            <div class="col-body">
+              <article class="task readonly p-low">
+                <div class="task-top"><h4>Phân tích yêu cầu</h4></div>
+                <p class="desc">Làm việc với khách hàng.</p>
+                <div class="row"><span class="ic ic-sm" data-icon="calendar"></span>11/08/2026</div>
+                <div class="task-foot"><span class="person"><span class="avatar c3">MA</span>Mai Anh</span></div>
+              </article>
+              <article class="task readonly p-low">
+                <div class="task-top"><h4>Cài đặt môi trường</h4></div>
+                <p class="desc">Setup server và database.</p>
+                <div class="row"><span class="ic ic-sm" data-icon="calendar"></span>15/08/2026</div>
+                <div class="task-foot"><span class="person"><span class="avatar c5">HM</span>Huyền My</span></div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tổng quan dự án -->
+      <div class="card">
+        <div class="card-head"><h2>Tổng quan dự án</h2></div>
+        <div class="card-body">
+          <div class="donut-wrap">
+            <div class="donut" style="--p:75"><div class="in"><span>75%</span><small>tiến độ</small></div></div>
+            <div class="legend">
+              <div><span><i style="background:#16b27c"></i>Hoàn thành</span><b>2</b></div>
+              <div><span><i style="background:#8b3dff"></i>Đang làm</span><b>3</b></div>
+              <div><span><i style="background:#e4dcf3"></i>Chưa làm</span><b>4</b></div>
+            </div>
+          </div>
+
+          <h3 style="font-size:14px;margin:22px 0 4px">Các giai đoạn</h3>
+          <ul class="phases">
+            <li class="done"><span class="node"><span class="ic ic-xs" data-icon="check"></span></span><div><b>Khởi tạo dự án</b><small>04/08/2026</small></div><div class="pct"><div class="progress thin"><span style="width:100%"></span></div><em>100%</em></div></li>
+            <li class="done"><span class="node"><span class="ic ic-xs" data-icon="check"></span></span><div><b>Phát triển tính năng</b><small>13/08/2026</small></div><div class="pct"><div class="progress thin"><span style="width:100%"></span></div><em>100%</em></div></li>
+            <li class="doing"><span class="node"></span><div><b>Kiểm thử</b><small>24/08/2026</small></div><div class="pct"><div class="progress thin"><span style="width:60%"></span></div><em>60%</em></div></li>
+            <li><span class="node"></span><div><b>Triển khai</b><small>05/09/2026</small></div><div class="pct"><div class="progress thin"><span style="width:0%"></span></div><em>0%</em></div></li>
+          </ul>
+          <div style="text-align:right;margin-top:10px"><a href="#" class="link" data-toast="Chi tiết dự án – chế độ chỉ xem" data-toast-icon="eye">Xem chi tiết dự án <span class="ic ic-sm" data-icon="chevron-right"></span></a></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

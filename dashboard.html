@@ -89,15 +89,16 @@
 
 <!-- Tạo dự án -->
 <div class="modal-backdrop" id="projectModal">
-  <form class="modal" id="projectForm">
+  <form class="modal" id="projectForm" novalidate>
     <h3>Tạo dự án mới</h3>
     <p class="sub">Bạn sẽ là <b>Trưởng nhóm</b> của dự án này và có thể mời thêm thành viên.</p>
     <div class="field"><label for="pName">Tên dự án *</label><input id="pName" required maxlength="80" placeholder="VD: Website bán hàng"></div>
     <div class="field"><label for="pDesc">Mô tả</label><input id="pDesc" maxlength="200" placeholder="Mô tả ngắn về dự án"></div>
     <div class="field-row">
       <div class="field"><label for="pStart">Ngày bắt đầu</label><input id="pStart" type="date"></div>
-      <div class="field"><label for="pEnd">Ngày kết thúc</label><input id="pEnd" type="date"></div>
+      <div class="field"><label for="pEnd">Hạn chót *</label><input id="pEnd" type="date" required aria-describedby="pEndErr"></div>
     </div>
+    <p class="field-error" id="pEndErr" hidden></p>
     <div class="modal-actions">
       <button type="button" class="btn btn-ghost" data-close>Huỷ</button>
       <button type="submit" class="btn btn-primary">Tạo dự án</button>

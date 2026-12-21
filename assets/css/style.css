@@ -943,3 +943,7 @@ tr.clickable { cursor: pointer; }
   .member { flex-wrap: wrap; padding: 12px 16px; }
   .m-tasks { order: 5; width: 100%; padding-left: 56px; }
 }
+
+.field-error { color: var(--red); font-size: 12.5px; margin: -6px 0 10px; display: flex; gap: 6px; align-items: center; }
+.field-error::before { content: "!"; width: 16px; height: 16px; border-radius: 50%; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; flex: none; }
+.field input.invalid { border-color: var(--red); background: #fff7f9; }

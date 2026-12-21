@@ -138,19 +138,52 @@ function render() {
 }
 
 /* ---------- Tạo dự án ---------- */
+// Hạn chót bắt buộc và phải sau ngày hôm nay (so theo giờ máy người dùng)
+function addDays(iso, n) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + n);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+function deadlineError() {
+  const s = $("#pStart").value, en = $("#pEnd").value, today = todayISO();
+  if (!en) return "Vui lòng chọn hạn chót cho dự án.";
+  if (en <= today) return `Hạn chót phải sau ngày hôm nay (${fmtDate(today)}).`;
+  if (s && en <= s) return "Hạn chót phải sau ngày bắt đầu.";
+  return "";
+}
+function showDeadlineError(msg) {
+  const box = $("#pEndErr");
+  box.textContent = msg; box.hidden = !msg;
+  $("#pEnd").classList.toggle("invalid", !!msg);
+}
+function refreshDateLimits() {
+  const today = todayISO();
+  const s = $("#pStart").value;
+  $("#pEnd").min = addDays(s && s > today ? s : today, 1);   // không chọn được ngày ≤ hôm nay / ≤ ngày bắt đầu
+  if ($("#pEnd").value) showDeadlineError(deadlineError());
+}
+$("#pStart").addEventListener("change", refreshDateLimits);
+$("#pEnd").addEventListener("change", () => showDeadlineError(deadlineError()));
+document.querySelectorAll('[data-open="projectModal"]').forEach((b) => b.addEventListener("click", () => { refreshDateLimits(); showDeadlineError(""); }));
+
 $("#projectForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("#pName").value.trim();
   if (!name) return $("#pName").focus();
+  const err = deadlineError();
+  showDeadlineError(err);
+  if (err) return $("#pEnd").focus();
   const s = $("#pStart").value, en = $("#pEnd").value;
-  if (s && en && en < s) return toast("Ngày kết thúc phải sau ngày bắt đầu.", "alert");
   const btn = e.target.querySelector("[type=submit]");
   btn.disabled = true; btn.textContent = "Đang tạo...";
   try {
     const id = await createProject(ME, { name, description: $("#pDesc").value, startDate: s, endDate: en });
     toast("Đã tạo dự án mới", "folder-plus");
     location.href = "project.html?id=" + encodeURIComponent(id);
-  } catch (err) { toast(dbError(err), "alert"); btn.disabled = false; btn.textContent = "Tạo dự án"; }
+  } catch (err2) {
+    toast(err2 && err2.code === "permission-denied" ? "Không tạo được dự án: hạn chót phải sau ngày hôm nay." : dbError(err2), "alert");
+    btn.disabled = false; btn.textContent = "Tạo dự án";
+  }
 });
 
 ["#projSearch", "#projRole", "#projSort"].forEach((s) => $(s).addEventListener(s === "#projSearch" ? "input" : "change", renderProjects));
@@ -167,5 +200,6 @@ $("#projectForm").addEventListener("submit", async (e) => {
   render();
   $("#helloName").textContent = displayName(user);
   $("#pStart").value = todayISO();
+  refreshDateLimits();
   if (new URLSearchParams(location.search).get("new")) document.getElementById("projectModal").classList.add("open");
 })();

@@ -31,6 +31,7 @@ Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authenticat
 | Rời dự án | ✓ (khi còn trưởng nhóm khác) | ✓ | ✓ |
 
 - Người tạo dự án tự động là Trưởng nhóm; dự án luôn có ít nhất 1 Trưởng nhóm.
+- Khi tạo dự án, **hạn chót là bắt buộc và phải sau ngày hiện tại** (kiểm tra cả trên giao diện lẫn trong Security Rules).
 - Mời bằng email → người được mời thấy lời mời ở trang Tổng quan → **Chấp nhận / Từ chối**.
 - Quyền được kiểm tra **trên máy chủ** bằng Firestore Security Rules (`firestore.rules`), không chỉ ẩn nút trên giao diện.
 - Dữ liệu cập nhật **thời gian thực** cho mọi thành viên đang mở dự án.

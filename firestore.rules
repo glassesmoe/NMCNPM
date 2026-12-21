@@ -27,6 +27,12 @@ service cloud.firestore {
         && request.resource.data.memberIds.toSet() == request.resource.data.members.keys().toSet();
     }
 
+    // Hạn chót dạng "YYYY-MM-DD" và phải sau thời điểm hiện tại
+    function validDeadline(d) {
+      return d is string && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])) > request.time;
+    }
+
     function invitePath(pid) { return /databases/$(database)/documents/invitations/$(pid + '_' + myEmail()); }
     function hasInvite(pid)  { return exists(invitePath(pid)) && get(invitePath(pid)).data.status == 'PENDING'; }
 
@@ -41,12 +47,13 @@ service cloud.firestore {
     match /projects/{pid} {
       allow read: if signedIn() && (uid() in resource.data.memberIds || isAdmin());
 
-      // Người tạo dự án tự động là LEADER duy nhất
+      // Người tạo dự án tự động là LEADER duy nhất; hạn chót phải sau hôm nay
       allow create: if signedIn()
         && request.resource.data.createdBy == uid()
         && request.resource.data.members.keys().hasOnly([uid()])
         && request.resource.data.members[uid()] == 'LEADER'
-        && request.resource.data.memberIds == [uid()];
+        && request.resource.data.memberIds == [uid()]
+        && validDeadline(request.resource.data.endDate);
 
       allow update: if signedIn() && validMembers() && (
         // 1) LEADER sửa thông tin, đổi vai trò, mời / xoá thành viên

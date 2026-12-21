@@ -209,6 +209,20 @@
           </form>
           <div class="side-stack">
           <div class="card card-pad">
+            <div class="public-toggle">
+              <label class="switch"><input type="checkbox" id="sPublic"><span></span></label>
+              <div>
+                <h2 class="h2s">Công khai dự án</h2>
+                <p class="muted small-text" style="margin:0">Khách vãng lai (chưa đăng nhập) xem được tên, tiến độ, giai đoạn và bảng công việc ở chế độ chỉ đọc. Email, bình luận và lời mời <b>không</b> được công khai.</p>
+              </div>
+            </div>
+            <div class="public-link" id="sPublicLink" hidden>
+              <input id="sPublicUrl" readonly>
+              <button type="button" class="btn btn-ghost btn-sm" id="sCopy"><span class="ic ic-sm" data-icon="link"></span>Sao chép</button>
+              <a class="btn btn-ghost btn-sm" id="sOpenPublic" target="_blank" rel="noopener"><span class="ic ic-sm" data-icon="eye"></span>Xem</a>
+            </div>
+          </div>
+          <div class="card card-pad">
             <h2 class="h2s">Các giai đoạn dự án</h2>
             <p class="muted small-text">Chia dự án thành các giai đoạn (VD: Phân tích → Thiết kế → Lập trình → Kiểm thử → Triển khai). Tiến độ mỗi giai đoạn tính theo các công việc thuộc giai đoạn đó.</p>
             <div id="phaseList" class="phase-edit"></div>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dự án công khai – TaskManager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="public">
+<div class="guest">
+  <header class="guest-top">
+    <a href="index.html" class="logo">
+      <span class="logo-mark"><span class="ic" data-icon="logo"></span></span>
+      <span class="logo-name">TaskManager</span>
+      <span class="mvp">MVP</span>
+    </a>
+    <div class="spacer"></div>
+    <a class="btn btn-outline btn-text" href="login.html?mode=register">Đăng ký</a>
+    <a class="btn btn-primary" href="login.html"><span class="ic ic-sm" data-icon="login"></span><span class="btn-text">Đăng nhập</span></a>
+  </header>
+
+  <main class="main" style="max-width:1320px;margin:0 auto;width:100%">
+    <div class="crumbs"><a href="index.html#public" class="link">Dự án công khai</a><span class="ic ic-xs" data-icon="chevron-right"></span><span id="crumb">…</span></div>
+
+    <div id="pvState" class="empty-state big"><span class="ic ic-lg" data-icon="layers"></span><b>Đang tải dự án...</b></div>
+
+    <div id="pvView" hidden>
+      <div class="pv-head">
+        <span class="cover-lg thumb" id="pvCover"></span>
+        <div style="flex:1;min-width:0">
+          <h1 id="pvName"></h1>
+          <p class="muted" id="pvDesc"></p>
+          <div class="ph-meta">
+            <span><span class="ic ic-sm" data-icon="calendar"></span><span id="pvDates"></span></span>
+            <span><span class="ic ic-sm" data-icon="users"></span><span id="pvMembers"></span></span>
+            <span><span class="ic ic-sm" data-icon="target"></span><span id="pvLeader"></span></span>
+            <span id="pvStatus"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pv-cta">
+        <span><span class="ic ic-sm" data-icon="eye" style="color:var(--primary);vertical-align:-3px"></span> Bạn đang xem <b>bản công khai</b> (chỉ đọc). Thông tin liên hệ và trao đổi nội bộ được ẩn.</span>
+        <a class="btn btn-primary btn-sm" href="login.html">Đăng nhập để tham gia dự án</a>
+      </div>
+
+      <section class="stats cols-5">
+        <div class="stat"><div class="stat-top"><span class="stat-label">Tổng công việc</span><span class="stat-icon"><span class="ic" data-icon="list"></span></span></div><div class="stat-value" id="vTotal">0</div></div>
+        <div class="stat"><div class="stat-top"><span class="stat-label">To-Do</span><span class="stat-icon"><span class="ic" data-icon="clock"></span></span></div><div class="stat-value" id="vTodo">0</div></div>
+        <div class="stat"><div class="stat-top"><span class="stat-label">Đang thực hiện</span><span class="stat-icon blue"><span class="ic" data-icon="kanban"></span></span></div><div class="stat-value" id="vDoing">0</div></div>
+        <div class="stat"><div class="stat-top"><span class="stat-label">Chờ duyệt</span><span class="stat-icon amber"><span class="ic" data-icon="shield-check"></span></span></div><div class="stat-value" id="vReview">0</div></div>
+        <div class="stat featured"><div class="stat-top"><span class="stat-label">Tiến độ</span><span class="stat-icon"><span class="ic" data-icon="chart"></span></span></div><div class="stat-value" id="vPct">0%</div><div class="progress thin"><span id="vBar" style="width:0%"></span></div><div class="stat-trend" id="vDone"></div></div>
+      </section>
+
+      <section class="pv-stack">
+        <div class="card board-card">
+          <div class="card-title"><h2>Bảng tiến độ</h2><span class="pill pill-red no-dot"><span class="ic ic-xs" data-icon="lock"></span>Chỉ đọc</span></div>
+          <div class="kanban" id="pvBoard">
+            <div class="col" data-status="todo"><div class="col-head"><span class="bar" style="background:#a99fc4"></span>To-Do<span class="num">0</span></div><div class="col-body"></div></div>
+            <div class="col" data-status="progress"><div class="col-head"><span class="bar" style="background:#8b3dff"></span>In Progress<span class="num">0</span></div><div class="col-body"></div></div>
+            <div class="col" data-status="review"><div class="col-head"><span class="bar" style="background:#f2a20c"></span>In Review<span class="num">0</span></div><div class="col-body"></div></div>
+            <div class="col" data-status="done"><div class="col-head"><span class="bar" style="background:#16b27c"></span>Done<span class="num">0</span></div><div class="col-body"></div></div>
+          </div>
+        </div>
+        <div class="card card-pad">
+          <h2 class="h2s">Các giai đoạn</h2>
+          <ul class="phases" id="pvPhases"></ul>
+          <p class="hint" id="pvPhasesHint"></p>
+          <p class="hint" id="pvUpdated" style="margin-top:14px"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/app.js"></script>
+<script type="module" src="assets/js/public.js"></script>
+</body>
+</html>

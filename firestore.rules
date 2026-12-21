@@ -13,6 +13,11 @@ service cloud.firestore {
     function myEmail()    { return request.auth.token.email.lower(); }
     function isAdmin()    { return signedIn() && myEmail() in ['dangkhoaisme2006@gmail.com']; }
 
+    // Tài khoản bị Admin khoá thì không đọc / ghi được dữ liệu dự án
+    function userPath()  { return /databases/$(database)/documents/users/$(uid()); }
+    function notBanned() { return !exists(userPath()) || get(userPath()).data.get('banned', false) != true; }
+    function active()    { return signedIn() && notBanned(); }
+
     function projectData(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
     function roleOf(pid)      { return projectData(pid).members.get(uid(), ''); }
 
@@ -44,25 +49,32 @@ service cloud.firestore {
     function hasInvite(pid)  { return exists(invitePath(pid)) && get(invitePath(pid)).data.status == 'PENDING'; }
 
     // ---------- Người dùng ----------
+    // Người dùng không tự sửa được trạng thái khoá; chỉ Admin khoá / mở khoá người khác
     match /users/{userId} {
       allow read: if signedIn();
-      allow create, update: if signedIn() && uid() == userId && request.resource.data.emailLower == myEmail();
+      allow create: if signedIn() && uid() == userId && request.resource.data.emailLower == myEmail()
+        && !request.resource.data.keys().hasAny(['banned', 'bannedReason', 'bannedAt', 'bannedBy']);
+      allow update: if signedIn() && (
+        (uid() == userId && request.resource.data.emailLower == myEmail()
+          && !changed().hasAny(['banned', 'bannedReason', 'bannedAt', 'bannedBy']))
+        || (isAdmin() && userId != uid() && changed().hasOnly(['banned', 'bannedReason', 'bannedAt', 'bannedBy'])));
       allow delete: if isAdmin();
     }
 
     // ---------- Dự án ----------
     match /projects/{pid} {
-      allow read: if signedIn() && (uid() in resource.data.memberIds || isAdmin());
+      allow read: if active() && (uid() in resource.data.memberIds || isAdmin());
+      // (Khách vãng lai đọc bản tóm tắt ở publicProjects, không đọc trực tiếp dự án)
 
       // Người tạo dự án tự động là LEADER duy nhất; hạn chót phải sau hôm nay
-      allow create: if signedIn()
+      allow create: if active()
         && request.resource.data.createdBy == uid()
         && request.resource.data.members.keys().hasOnly([uid()])
         && request.resource.data.members[uid()] == 'LEADER'
         && request.resource.data.memberIds == [uid()]
         && validDeadline(request.resource.data.endDate);
 
-      allow update: if signedIn() && validMembers() && (
+      allow update: if active() && validMembers() && (
         // 1) LEADER sửa thông tin, đổi vai trò, mời / xoá thành viên
         (resource.data.members.get(uid(), '') == 'LEADER'
           && request.resource.data.createdBy == resource.data.createdBy)
@@ -86,14 +98,14 @@ service cloud.firestore {
           && membersDiff().changedKeys().size() == 0)
       );
 
-      allow delete: if signedIn() && (resource.data.members.get(uid(), '') == 'LEADER' || isAdmin());
+      allow delete: if active() && (resource.data.members.get(uid(), '') == 'LEADER' || isAdmin());
 
       // ---------- Công việc ----------
       match /tasks/{tid} {
-        allow read: if signedIn() && (roleOf(pid) != '' || isAdmin());
+        allow read: if active() && (roleOf(pid) != '' || isAdmin());
 
         // LEADER tạo mọi việc; MEMBER chỉ tự tạo việc giao cho mình
-        allow create: if signedIn() && validDue(pid) && (
+        allow create: if active() && validDue(pid) && (
           roleOf(pid) == 'LEADER'
           || (roleOf(pid) == 'MEMBER'
             && request.resource.data.assigneeUid == uid()
@@ -102,7 +114,7 @@ service cloud.firestore {
 
         // LEADER sửa tất cả (kể cả nghiệm thu → done);
         // MEMBER chỉ đổi trạng thái việc của mình giữa todo / progress / review
-        allow update: if signedIn() && (
+        allow update: if active() && (
           (roleOf(pid) == 'LEADER' && validDue(pid))
           || (roleOf(pid) == 'MEMBER'
             && resource.data.assigneeUid == uid()
@@ -110,12 +122,12 @@ service cloud.firestore {
             && resource.data.status != 'done'
             && request.resource.data.status in ['todo', 'progress', 'review']));
 
-        allow delete: if signedIn() && (roleOf(pid) == 'LEADER' || isAdmin());
+        allow delete: if active() && (roleOf(pid) == 'LEADER' || isAdmin());
 
         // ---------- Bình luận & đính kèm link ----------
         match /comments/{cid} {
-          allow read: if signedIn() && (roleOf(pid) != '' || isAdmin());
-          allow create: if signedIn()
+          allow read: if active() && (roleOf(pid) != '' || isAdmin());
+          allow create: if active()
             && roleOf(pid) in ['LEADER', 'MEMBER']
             && request.resource.data.authorUid == uid()
             && request.resource.data.text is string
@@ -123,24 +135,24 @@ service cloud.firestore {
             && request.resource.data.links is list
             && request.resource.data.links.size() <= 5
             && (request.resource.data.text.size() > 0 || request.resource.data.links.size() > 0);
-          allow delete: if signedIn() && (resource.data.authorUid == uid() || roleOf(pid) == 'LEADER' || isAdmin());
+          allow delete: if active() && (resource.data.authorUid == uid() || roleOf(pid) == 'LEADER' || isAdmin());
         }
       }
 
       // ---------- Nhật ký hoạt động ----------
       match /activity/{aid} {
-        allow read: if signedIn() && (roleOf(pid) != '' || isAdmin());
-        allow create: if signedIn() && roleOf(pid) != '' && request.resource.data.actorUid == uid();
-        allow delete: if signedIn() && (roleOf(pid) == 'LEADER' || isAdmin());
+        allow read: if active() && (roleOf(pid) != '' || isAdmin());
+        allow create: if active() && roleOf(pid) != '' && request.resource.data.actorUid == uid();
+        allow delete: if active() && (roleOf(pid) == 'LEADER' || isAdmin());
       }
     }
 
     // ---------- Thông báo ----------
     // Chỉ gửi cho người cùng dự án; người nhận đọc, đánh dấu đã đọc, xoá
     match /notifications/{nid} {
-      allow read, delete: if signedIn() && resource.data.toUid == uid();
-      allow update: if signedIn() && resource.data.toUid == uid() && changed().hasOnly(['read']);
-      allow create: if signedIn()
+      allow read, delete: if active() && resource.data.toUid == uid();
+      allow update: if active() && resource.data.toUid == uid() && changed().hasOnly(['read']);
+      allow create: if active()
         && request.resource.data.fromUid == uid()
         && request.resource.data.toUid != uid()
         && request.resource.data.read == false
@@ -148,12 +160,33 @@ service cloud.firestore {
         && projectData(request.resource.data.projectId).members.get(request.resource.data.toUid, '') != '';
     }
 
+    // ---------- Thông báo hệ thống (Admin) ----------
+    match /announcements/{aid} {
+      allow read: if signedIn();
+      allow create, delete: if isAdmin();
+    }
+
+    // ---------- Nhật ký hệ thống (Admin) ----------
+    match /systemLogs/{lid} {
+      allow read, create: if isAdmin();
+    }
+
+    // ---------- Dự án công khai (bản tóm tắt chỉ đọc) ----------
+    // Ai cũng đọc được, kể cả chưa đăng nhập; chỉ thành viên dự án đang bật "công khai" mới ghi
+    match /publicProjects/{pid} {
+      allow read: if true;
+      allow create, update: if active()
+        && roleOf(pid) in ['LEADER', 'MEMBER']
+        && projectData(pid).get('isPublic', false) == true;
+      allow delete: if active() && (isAdmin() || roleOf(pid) == 'LEADER');
+    }
+
     // ---------- Lời mời ----------
     // id = <projectId>_<email>
     match /invitations/{iid} {
-      allow read: if signedIn() && (resource.data.email == myEmail() || resource.data.invitedBy == uid());
+      allow read: if active() && (resource.data.email == myEmail() || resource.data.invitedBy == uid());
 
-      allow create, update: if signedIn() && (
+      allow create, update: if active() && (
         (roleOf(request.resource.data.projectId) == 'LEADER'
           && iid == request.resource.data.projectId + '_' + request.resource.data.email
           && request.resource.data.invitedBy == uid()
@@ -164,7 +197,7 @@ service cloud.firestore {
           && changed().hasOnly(['status', 'respondedAt'])
           && request.resource.data.status in ['ACCEPTED', 'DECLINED']));
 
-      allow delete: if signedIn() && (resource.data.invitedBy == uid() || roleOf(resource.data.projectId) == 'LEADER');
+      allow delete: if active() && (resource.data.invitedBy == uid() || roleOf(resource.data.projectId) == 'LEADER');
     }
   }
 }

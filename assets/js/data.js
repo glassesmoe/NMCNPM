@@ -106,6 +106,7 @@ export async function deleteProject(pid) {
     refs.slice(i, i + 450).forEach((r) => b.delete(r));
     await b.commit();
   }
+  try { await deleteDoc(doc(db, "publicProjects", pid)); } catch (_) { /* không công khai */ }
   await deleteDoc(doc(db, "projects", pid));
 }
 
@@ -231,6 +232,72 @@ export async function logActivity(pid, user, type, text) {
     });
   } catch (e) { console.warn("activity", e); }
 }
+
+/* ---------- Quản trị: khoá tài khoản ---------- */
+export async function getMyUserDoc(uid) {
+  const s = await getDoc(doc(db, "users", uid));
+  return s.exists() ? { id: s.id, ...s.data() } : null;
+}
+export const banUser = (uid, admin, reason) => updateDoc(doc(db, "users", uid), {
+  banned: true, bannedReason: (reason || "").trim(), bannedAt: serverTimestamp(), bannedBy: admin.email
+});
+export const unbanUser = (uid) => updateDoc(doc(db, "users", uid), {
+  banned: false, bannedReason: "", bannedAt: null, bannedBy: ""
+});
+
+/* ---------- Quản trị: thông báo hệ thống ---------- */
+export function watchAnnouncements(cb, onErr) {
+  return onSnapshot(collection(db, "announcements"),
+    (s) => cb(snapList(s).sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt))), onErr);
+}
+export const createAnnouncement = (admin, { title, body, level }) => addDoc(collection(db, "announcements"), {
+  title: title.trim(), body: (body || "").trim(), level: level || "info",
+  createdBy: admin.email, createdAt: serverTimestamp()
+});
+export const deleteAnnouncement = (id) => deleteDoc(doc(db, "announcements", id));
+
+/* ---------- Quản trị: nhật ký hệ thống ---------- */
+export function watchSystemLogs(cb, onErr) {
+  return onSnapshot(collection(db, "systemLogs"),
+    (s) => cb(snapList(s).sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt))), onErr);
+}
+export async function logSystem(admin, action, text) {
+  try { await addDoc(collection(db, "systemLogs"), { action, text, actorEmail: admin.email, actorUid: admin.uid, createdAt: serverTimestamp() }); }
+  catch (e) { console.warn("systemLog", e); }
+}
+
+/* ---------- Dự án công khai ----------
+   publicProjects/{pid}: bản tóm tắt chỉ đọc cho khách vãng lai
+   (không lộ email, uid hay lời mời của dự án gốc) */
+export async function listPublicProjects() {
+  const s = await getDocs(collection(db, "publicProjects"));
+  return snapList(s).sort((a, b) => tsMillis(b.updatedAt) - tsMillis(a.updatedAt));
+}
+export async function getPublicProject(pid) {
+  const s = await getDoc(doc(db, "publicProjects", pid));
+  return s.exists() ? { id: s.id, ...s.data() } : null;
+}
+export function buildPublicSnapshot(project, tasks, users) {
+  const count = (st) => tasks.filter((t) => t.status === st).length;
+  const leaders = Object.entries(project.members).filter(([, r]) => r === "LEADER").map(([u]) => (users[u] && users[u].name) || "");
+  const phaseList = (project.phases || []).map((p) => {
+    const t = tasks.filter((x) => x.phaseId === p.id);
+    return { name: p.name, due: p.due || "", total: t.length, done: t.filter((x) => x.status === "done").length };
+  });
+  return {
+    name: project.name, description: project.description || "", startDate: project.startDate || "", endDate: project.endDate || "",
+    status: project.status || "ACTIVE", memberCount: project.memberIds.length, leaderNames: leaders.filter(Boolean),
+    counts: { todo: count("todo"), progress: count("progress"), review: count("review"), done: count("done") },
+    phases: phaseList,
+    tasks: tasks.slice(0, 150).map((t) => ({
+      title: t.title, status: t.status, priority: t.priority || "mid", due: t.due || "",
+      assignee: t.assigneeUid ? ((users[t.assigneeUid] && users[t.assigneeUid].name) || "Thành viên") : "",
+      phase: ((project.phases || []).find((p) => p.id === t.phaseId) || {}).name || ""
+    }))
+  };
+}
+export const savePublicSnapshot = (pid, snap) => setDoc(doc(db, "publicProjects", pid), { ...snap, updatedAt: serverTimestamp() });
+export const deletePublicSnapshot = (pid) => deleteDoc(doc(db, "publicProjects", pid));
 
 /* ---------- Lỗi Firestore → tiếng Việt ---------- */
 export function dbError(err) {

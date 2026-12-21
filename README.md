@@ -12,8 +12,9 @@ Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authenticat
 | Đăng nhập / Đăng ký | `login.html` | Email + mật khẩu (Firebase Authentication), quên mật khẩu |
 | Tổng quan | `dashboard.html` | Dự án của tôi (kèm vai trò từng dự án), lời mời, công việc được giao, tạo dự án |
 | Dự án | `project.html?id=…` | Kanban · Danh sách · Lịch · Thành viên · Báo cáo · Hoạt động · Cài đặt – **giao diện thay đổi theo vai trò của bạn trong dự án** |
+| Dự án công khai | `public.html?id=…` | Khách vãng lai xem tiến độ & bảng công việc (chỉ đọc) của dự án được bật công khai |
 | Hồ sơ | `profile.html` | Đổi tên hiển thị, đổi mật khẩu, gửi lại email xác minh, thống kê vai trò |
-| Quản trị | `admin.html` | Thống kê toàn hệ thống, danh sách dự án & người dùng, xuất CSV (chỉ `ADMIN_EMAILS`) |
+| Quản trị | `admin.html` | Thống kê; khoá / mở khoá tài khoản vi phạm; xoá dự án; thông báo hệ thống; nhật ký hệ thống; ma trận phân quyền; xuất CSV (chỉ `ADMIN_EMAILS`) |
 
 ## Phân quyền
 
@@ -45,16 +46,19 @@ Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authenticat
 - **Lịch**: công việc theo hạn chót, chuyển tháng, đánh dấu hạn chót dự án.
 - **Giai đoạn dự án**: Trưởng nhóm tạo các giai đoạn, gán công việc vào giai đoạn; tiến độ giai đoạn tính tự động.
 - **Nhật ký hoạt động**: ghi lại tạo / giao / chuyển / duyệt / xoá việc, mời, tham gia, đổi vai trò…
+- **Quản trị tài khoản**: Admin khoá tài khoản vi phạm (kèm lý do) → người bị khoá thấy màn hình "Tài khoản đã bị khoá" và bị chặn đọc/ghi dữ liệu ở Security Rules; mở khoá lại được. Mọi thao tác quản trị ghi vào Nhật ký hệ thống.
+- **Thông báo hệ thống**: Admin gửi banner (Thông tin / Cảnh báo / Khẩn cấp) hiện cho mọi người dùng.
+- **Dự án công khai**: Trưởng nhóm bật trong Cài đặt → dự án xuất hiện ở trang chủ cho khách vãng lai. Chỉ một bản tóm tắt (`publicProjects`) được công khai, không lộ email, bình luận, lời mời.
 - **Ràng buộc thời gian**: hạn chót dự án phải sau hôm nay khi tạo; hạn chót công việc và giai đoạn không vượt hạn chót dự án; khi sửa hạn chót dự án không được sớm hơn công việc có hạn muộn nhất.
 
 ## Cơ sở dữ liệu (Cloud Firestore)
 
 ```
-users/{uid}                    name, email, emailLower, createdAt, lastLoginAt
+users/{uid}                    name, email, emailLower, createdAt, lastLoginAt, banned, bannedReason, bannedAt, bannedBy
 projects/{projectId}           name, description, startDate, endDate, status (ACTIVE|PAUSED|CLOSED),
                                createdBy, createdAt,
                                members { uid: LEADER|MEMBER|VIEWER }, memberIds [uid],
-                               pendingInvites { email: role }, phases [{id, name, due}]
+                               pendingInvites { email: role }, phases [{id, name, due}], isPublic
 projects/{projectId}/tasks/{taskId}
                                title, description, status (todo|progress|review|done), phaseId,
                                priority (high|mid|low), due, assigneeUid, createdBy, createdAt, updatedAt, updatedBy
@@ -63,6 +67,10 @@ projects/{projectId}/tasks/{taskId}/comments/{commentId}
 projects/{projectId}/activity/{activityId}
                                type, text, actorUid, actorName, createdAt
 notifications/{id}             toUid, fromUid, fromName, type, text, projectId, taskId, read, createdAt
+publicProjects/{projectId}     bản tóm tắt công khai: name, description, dates, status, memberCount, leaderNames,
+                               counts, phases, tasks [{title, status, priority, due, assignee, phase}], updatedAt
+announcements/{id}             title, body, level (info|warn|danger), createdBy, createdAt
+systemLogs/{id}                action, text, actorEmail, actorUid, createdAt
 invitations/{projectId}_{email}
                                projectId, projectName, email, role, status (PENDING|ACCEPTED|DECLINED),
                                invitedBy, invitedByName, createdAt, respondedAt
@@ -92,6 +100,7 @@ Dự án Firebase hiện dùng: **nmcnpm-taskmanager**. Nếu muốn dùng proje
 ├── dashboard.html
 ├── project.html
 ├── profile.html
+├── public.html
 ├── firestore.rules
 ├── admin.html
 └── assets/
@@ -107,6 +116,8 @@ Dự án Firebase hiện dùng: **nmcnpm-taskmanager**. Nếu muốn dùng proje
         ├── dashboard.js        # trang Tổng quan
         ├── project.js          # trang Dự án (Kanban, lịch, báo cáo, bình luận… theo vai trò)
         ├── profile.js          # trang Hồ sơ
+        ├── public.js           # trang xem dự án công khai
+        ├── public-list.js      # danh sách dự án công khai ở trang chủ
         └── admin.js            # trang Quản trị
 ```
 

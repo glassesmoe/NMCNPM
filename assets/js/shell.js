@@ -3,7 +3,7 @@
    kiểm tra đăng nhập, dựng sidebar + topbar, danh sách dự án, lời mời.
    ========================================================= */
 import { currentUser, isConfigured, isAdmin, displayName, initials, logout } from "./auth.js";
-import { ensureUserDoc, watchMyProjects, watchMyInvites, watchNotifications, markRead, markAllRead, clearNotifications, ROLES, tsMillis } from "./data.js";
+import { ensureUserDoc, getMyUserDoc, watchMyProjects, watchMyInvites, watchNotifications, watchAnnouncements, markRead, markAllRead, clearNotifications, ROLES, tsMillis } from "./data.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const icon = (n, cls) => `<span class="ic ${cls || ""}" data-icon="${n}"></span>`;
@@ -133,6 +133,12 @@ export async function initShell(opts = {}) {
 
   try { await ensureUserDoc(user); } catch (e) { console.warn("users doc", e); }
 
+  // Tài khoản bị khoá → chặn toàn bộ ứng dụng
+  try {
+    const me = await getMyUserDoc(user.uid);
+    if (me && me.banned) { showBanned(me); return new Promise(() => {}); }
+  } catch (e) { console.warn("ban check", e); }
+
   const app = document.querySelector(".app");
   const side = document.getElementById("sidebar");
   const top = document.getElementById("topbar");
@@ -203,6 +209,44 @@ export async function initShell(opts = {}) {
   watchMyInvites(user.email, (inv) => { invites = inv; renderNotif(); if (opts.onInvites) opts.onInvites(inv); }, (err) => console.error("invites", err));
   watchNotifications(user.uid, (list) => { notes = list; renderNotif(); }, (err) => console.error("notifications", err));
 
+  // Thông báo hệ thống từ Admin (banner, ẩn được)
+  watchAnnouncements((list) => renderAnnouncement(list), (e) => console.warn("announcements", e));
+
   document.documentElement.classList.remove("auth-pending");
   return { user, admin };
+}
+
+function dismissed() { try { return JSON.parse(localStorage.getItem("tm.dismissedAnn") || "[]"); } catch (_) { return []; } }
+function renderAnnouncement(list) {
+  let bar = document.getElementById("annBar");
+  const a = list.find((x) => !dismissed().includes(x.id));
+  if (!a) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "annBar";
+    const main = document.querySelector(".main");
+    main.insertBefore(bar, main.firstChild);
+  }
+  const ic = { info: "info", warn: "alert", danger: "alert" }[a.level] || "info";
+  bar.className = "ann-bar ann-" + (a.level || "info");
+  bar.innerHTML = `${icon(ic)}<div><b>${esc(a.title)}</b>${a.body ? `<span>${esc(a.body)}</span>` : ""}<small>Thông báo hệ thống · ${timeAgo(a.createdAt)}</small></div><button class="icon-btn sm" aria-label="Ẩn" data-ann-close>${icon("close", "ic-sm")}</button>`;
+  paint(bar);
+  bar.querySelector("[data-ann-close]").onclick = () => {
+    try { localStorage.setItem("tm.dismissedAnn", JSON.stringify(dismissed().concat([a.id]).slice(-50))); } catch (_) {}
+    renderAnnouncement(list);
+  };
+}
+
+function showBanned(me) {
+  document.body.innerHTML = `<div class="banned-screen"><div class="banned-card">
+    <span class="banned-ic">${icon("lock", "ic-lg")}</span>
+    <h1>Tài khoản đã bị khoá</h1>
+    <p>Tài khoản <b>${esc(me.email)}</b> đã bị quản trị viên tạm khoá nên không thể sử dụng hệ thống.</p>
+    ${me.bannedReason ? `<div class="banned-reason"><small>Lý do</small>${esc(me.bannedReason)}</div>` : ""}
+    <p class="muted">Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ <a class="link" href="mailto:support@taskmanager.com">support@taskmanager.com</a>.</p>
+    <button class="btn btn-primary" id="bannedOut">${icon("logout", "ic-sm")}Đăng xuất</button>
+  </div></div>`;
+  paint(document.body);
+  document.getElementById("bannedOut").onclick = () => logout();
+  document.documentElement.classList.remove("auth-pending");
 }

@@ -7,6 +7,7 @@ import {
   watchProject, watchTasks, createTask, updateTask, deleteTask, getUsers,
   inviteMember, cancelInvite, changeRole, removeMember, leaveProject, updateProjectInfo, deleteProject,
   watchComments, addComment, deleteComment, notify, watchActivity, logActivity,
+  buildPublicSnapshot, savePublicSnapshot, deletePublicSnapshot,
   ROLES, STATUS, PRIORITY, PROJECT_STATUS, isOverdue, fmtDate, todayISO, dbError
 } from "./data.js";
 
@@ -61,7 +62,7 @@ async function renderHeader() {
   $("#pName").textContent = p.name;
   $("#pRole").innerHTML = myRole ? rolePill(myRole) : `<span class="pill pill-red">Quản trị viên (chỉ xem)</span>`;
   const st = PROJECT_STATUS[p.status] || PROJECT_STATUS.ACTIVE;
-  $("#pStatus").innerHTML = `<span class="pill ${st.pill} no-dot">${st.label}</span>`;
+  $("#pStatus").innerHTML = `<span class="pill ${st.pill} no-dot">${st.label}</span>${p.isPublic ? ' <span class="pill pill-green no-dot">Công khai</span>' : ""}`;
   $("#pDesc").textContent = p.description || "Chưa có mô tả.";
   const late = p.endDate && p.endDate < todayISO() && p.status !== "CLOSED";
   $("#pDates").innerHTML = `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}${late ? ' <span class="late">· Đã quá hạn</span>' : ""}`;
@@ -162,7 +163,20 @@ function renderStats() {
   $("#sDone").textContent = `${done}/${total} việc hoàn thành`;
 }
 
-const renderTasks = () => { renderBoard(); renderList(); renderStats(); renderCalendar(); renderReport(); };
+const renderTasks = () => { renderBoard(); renderList(); renderStats(); renderCalendar(); renderReport(); syncPublic(); };
+
+/* ---------- Đồng bộ bản công khai (khi dự án bật công khai) ---------- */
+let pubTimer = 0, lastPub = "";
+function syncPublic(force) {
+  if (!project || !project.isPublic || !(isLeader() || isMember())) return;
+  clearTimeout(pubTimer);
+  pubTimer = setTimeout(async () => {
+    const snap = buildPublicSnapshot(project, tasks, users);
+    const key = JSON.stringify(snap);
+    if (!force && key === lastPub) return;
+    try { await savePublicSnapshot(PID, snap); lastPub = key; } catch (e) { console.warn("public snapshot", e); }
+  }, force ? 0 : 1200);
+}
 
 /* ---------- Kéo thả ---------- */
 let dragId = null;
@@ -583,7 +597,40 @@ $("#btnLeave").addEventListener("click", async () => {
 /* =========================================================
    Cài đặt + giai đoạn
    ========================================================= */
+function fillPublic() {
+  if (!isLeader()) return;
+  $("#sPublic").checked = !!project.isPublic;
+  const url = new URL("public.html?id=" + encodeURIComponent(PID), location.href).href;
+  $("#sPublicUrl").value = url;
+  $("#sOpenPublic").href = url;
+  $("#sPublicLink").hidden = !project.isPublic;
+}
+$("#sPublic").addEventListener("change", async (e) => {
+  const on = e.target.checked;
+  e.target.disabled = true;
+  try {
+    if (on) {
+      await updateProjectInfo(PID, { isPublic: true });
+      project.isPublic = true;
+      await savePublicSnapshot(PID, buildPublicSnapshot(project, tasks, users));
+      toast("Dự án đã được công khai", "eye");
+      logActivity(PID, ME, "project", "đã bật công khai dự án");
+    } else {
+      await deletePublicSnapshot(PID);
+      await updateProjectInfo(PID, { isPublic: false });
+      toast("Đã tắt công khai dự án", "lock");
+      logActivity(PID, ME, "project", "đã tắt công khai dự án");
+    }
+  } catch (err) { e.target.checked = !on; toast(dbError(err), "alert"); }
+  finally { e.target.disabled = false; }
+});
+$("#sCopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("#sPublicUrl").value); toast("Đã sao chép link công khai", "link"); }
+  catch (_) { $("#sPublicUrl").select(); toast("Nhấn Ctrl + C để sao chép", "link"); }
+});
+
 function fillSettings() {
+  fillPublic();
   if (!isLeader() || document.activeElement?.closest("#settingsForm")) return;
   $("#sName").value = project.name || "";
   $("#sDesc").value = project.description || "";

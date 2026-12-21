@@ -18,8 +18,8 @@
   <main class="main">
     <div class="page-head">
       <div>
-        <h1>Tổng quan hệ thống</h1>
-        <p>Theo dõi tình hình hoạt động của toàn hệ thống (dữ liệu thời gian thực).</p>
+        <h1>Quản trị hệ thống</h1>
+        <p>Theo dõi hoạt động, quản lý tài khoản, dự án và thông báo toàn hệ thống.</p>
       </div>
       <button class="btn btn-primary" id="btnExport"><span class="ic ic-sm" data-icon="chart"></span>Xuất báo cáo CSV</button>
     </div>
@@ -28,40 +28,159 @@
       <div class="stat"><div class="stat-top"><span class="stat-label">Người dùng</span><span class="stat-icon"><span class="ic" data-icon="user"></span></span></div><div class="stat-value" id="aUsers">0</div><div class="stat-trend" id="aUsersSub">—</div></div>
       <div class="stat"><div class="stat-top"><span class="stat-label">Dự án</span><span class="stat-icon pink"><span class="ic" data-icon="folder"></span></span></div><div class="stat-value" id="aProjects">0</div><div class="stat-trend" id="aProjectsSub">—</div></div>
       <div class="stat"><div class="stat-top"><span class="stat-label">Công việc</span><span class="stat-icon blue"><span class="ic" data-icon="check-square"></span></span></div><div class="stat-value" id="aTasks">0</div><div class="stat-trend" id="aTasksSub">—</div></div>
-      <div class="stat"><div class="stat-top"><span class="stat-label">Việc quá hạn</span><span class="stat-icon red"><span class="ic" data-icon="alert"></span></span></div><div class="stat-value" id="aLate">0</div><div class="stat-trend">trên toàn hệ thống</div></div>
+      <div class="stat"><div class="stat-top"><span class="stat-label">Tài khoản bị khoá</span><span class="stat-icon red"><span class="ic" data-icon="shield-off"></span></span></div><div class="stat-value" id="aBanned">0</div><div class="stat-trend" id="aLateSub">—</div></div>
       <div class="stat featured"><div class="stat-top"><span class="stat-label">Tỷ lệ hoàn thành</span><span class="stat-icon"><span class="ic" data-icon="chart"></span></span></div><div class="stat-value" id="aRate">0%</div><div class="progress thin"><span id="aRateBar" style="width:0%"></span></div><div class="stat-trend" id="aRateSub">—</div></div>
     </section>
 
-    <section class="grid-2">
-      <div class="card">
-        <div class="card-head"><h2>Dự án gần đây</h2><span class="muted" id="projNum"></span></div>
-        <div style="overflow-x:auto">
-          <table class="table">
-            <thead><tr><th>Tên dự án</th><th>Trưởng nhóm</th><th>Thành viên</th><th>Tiến độ</th><th>Trạng thái</th></tr></thead>
-            <tbody id="aProjList"><tr><td colspan="5" class="empty">Đang tải...</td></tr></tbody>
-          </table>
-        </div>
-        <div class="pager" id="aPager"></div>
+    <div class="tabs-row">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="aOverview">Tổng quan</button>
+        <button class="tab" data-tab="aUsersTab">Người dùng</button>
+        <button class="tab" data-tab="aProjectsTab">Dự án</button>
+        <button class="tab" data-tab="aAnnTab">Thông báo hệ thống</button>
+        <button class="tab" data-tab="aLogTab">Nhật ký hệ thống</button>
+        <button class="tab" data-tab="aRolesTab">Vai trò & Phân quyền</button>
       </div>
+    </div>
 
+    <!-- Tổng quan -->
+    <section class="tab-panel active" id="aOverview">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>Dự án gần đây</h2><button class="link" data-goto="aProjectsTab">Xem tất cả</button></div>
+          <div class="members" id="ovProjects"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Hoạt động quản trị gần đây</h2><button class="link" data-goto="aLogTab">Xem tất cả</button></div>
+          <ul class="activity" id="ovLogs"></ul>
+        </div>
+      </div>
+      <section class="card">
+        <div class="card-head"><h2>Quản trị nhanh</h2></div>
+        <div class="card-body">
+          <div class="quick cols-4">
+            <button class="qa" data-goto="aUsersTab"><span class="qa-icon"><span class="ic" data-icon="user-x"></span></span><span><b>Tài khoản vi phạm</b><small>Khoá / mở khoá tài khoản người dùng.</small></span></button>
+            <button class="qa" data-goto="aAnnTab"><span class="qa-icon"><span class="ic" data-icon="bell"></span></span><span><b>Tạo thông báo</b><small>Gửi thông báo đến toàn bộ người dùng.</small></span></button>
+            <button class="qa" data-goto="aProjectsTab"><span class="qa-icon"><span class="ic" data-icon="folder"></span></span><span><b>Quản lý dự án</b><small>Xem, xoá dự án vi phạm.</small></span></button>
+            <button class="qa" id="qaExport"><span class="qa-icon"><span class="ic" data-icon="file"></span></span><span><b>Báo cáo thống kê</b><small>Tải báo cáo dự án dạng CSV.</small></span></button>
+            <button class="qa" data-goto="aLogTab"><span class="qa-icon"><span class="ic" data-icon="activity"></span></span><span><b>Nhật ký hệ thống</b><small>Lịch sử thao tác của quản trị viên.</small></span></button>
+            <button class="qa" data-goto="aRolesTab"><span class="qa-icon"><span class="ic" data-icon="shield"></span></span><span><b>Vai trò & Phân quyền</b><small>Bảng quyền theo vai trò.</small></span></button>
+            <a class="qa" href="https://console.firebase.google.com/project/nmcnpm-taskmanager/firestore" target="_blank" rel="noopener"><span class="qa-icon"><span class="ic" data-icon="database"></span></span><span><b>Cơ sở dữ liệu</b><small>Mở Firestore trên Firebase.</small></span></a>
+            <a class="qa" href="https://console.firebase.google.com/project/nmcnpm-taskmanager/authentication/users" target="_blank" rel="noopener"><span class="qa-icon"><span class="ic" data-icon="settings"></span></span><span><b>Tài khoản Firebase</b><small>Xoá tài khoản, đặt lại mật khẩu.</small></span></a>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- Người dùng -->
+    <section class="tab-panel" id="aUsersTab">
       <div class="card">
-        <div class="card-head"><h2>Người dùng</h2><label class="search" style="width:200px;height:36px"><span class="ic ic-sm" data-icon="search"></span><input id="uSearch" type="search" placeholder="Tìm người dùng..."></label></div>
-        <div class="members" id="aUserList"><div class="empty">Đang tải...</div></div>
+        <div class="card-head">
+          <h2>Người dùng <span class="muted" id="uNum"></span></h2>
+          <div class="toolbar">
+            <label class="search" style="width:240px;height:38px"><span class="ic ic-sm" data-icon="search"></span><input id="uSearch" type="search" placeholder="Tìm theo tên, email..."></label>
+            <select class="select" id="uStatus"><option value="all">Trạng thái: Tất cả</option><option value="active">Đang hoạt động</option><option value="banned">Bị khoá</option></select>
+          </div>
+        </div>
+        <div style="overflow-x:auto"><table class="table">
+          <thead><tr><th>Người dùng</th><th>Vai trò hệ thống</th><th>Dự án</th><th>Tham gia</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
+          <tbody id="uList"><tr><td colspan="7" class="empty">Đang tải...</td></tr></tbody>
+        </table></div>
       </div>
     </section>
 
-    <section class="card">
-      <div class="card-head"><h2>Quản trị nhanh</h2></div>
-      <div class="card-body">
-        <div class="quick cols-4">
-          <a class="qa" href="dashboard.html?new=1"><span class="qa-icon"><span class="ic" data-icon="folder-plus"></span></span><span><b>Thêm dự án</b><small>Tạo dự án mới (bạn là trưởng nhóm).</small></span></a>
-          <a class="qa" href="https://console.firebase.google.com/project/nmcnpm-taskmanager/authentication/users" target="_blank" rel="noopener"><span class="qa-icon"><span class="ic" data-icon="user-plus"></span></span><span><b>Quản lý tài khoản</b><small>Khoá / xoá tài khoản trên Firebase.</small></span></a>
-          <a class="qa" href="https://console.firebase.google.com/project/nmcnpm-taskmanager/firestore" target="_blank" rel="noopener"><span class="qa-icon"><span class="ic" data-icon="database"></span></span><span><b>Cơ sở dữ liệu</b><small>Xem dữ liệu Firestore.</small></span></a>
-          <button class="qa" id="qaExport"><span class="qa-icon"><span class="ic" data-icon="file"></span></span><span><b>Báo cáo thống kê</b><small>Tải báo cáo dự án dạng CSV.</small></span></button>
+    <!-- Dự án -->
+    <section class="tab-panel" id="aProjectsTab">
+      <div class="card">
+        <div class="card-head">
+          <h2>Tất cả dự án <span class="muted" id="pNum"></span></h2>
+          <label class="search" style="width:240px;height:38px"><span class="ic ic-sm" data-icon="search"></span><input id="pSearch" type="search" placeholder="Tìm dự án..."></label>
         </div>
+        <div style="overflow-x:auto"><table class="table">
+          <thead><tr><th>Tên dự án</th><th>Trưởng nhóm</th><th>Thành viên</th><th>Tiến độ</th><th>Hạn chót</th><th>Trạng thái</th><th></th></tr></thead>
+          <tbody id="pList"><tr><td colspan="7" class="empty">Đang tải...</td></tr></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- Thông báo hệ thống -->
+    <section class="tab-panel" id="aAnnTab">
+      <div class="grid-main-side">
+        <div class="card">
+          <div class="card-head"><h2>Thông báo đã gửi</h2></div>
+          <div class="ann-list" id="annList"></div>
+        </div>
+        <form class="card card-pad" id="annForm">
+          <h2 class="h2s">Tạo thông báo hệ thống</h2>
+          <p class="muted small-text">Thông báo hiện dạng banner ở đầu trang cho mọi người dùng đã đăng nhập.</p>
+          <div class="field"><label for="annTitle">Tiêu đề *</label><input id="annTitle" maxlength="100" required placeholder="VD: Bảo trì hệ thống tối 25/12"></div>
+          <div class="field"><label for="annBody">Nội dung</label><textarea id="annBody" rows="3" maxlength="500" placeholder="Chi tiết thông báo..."></textarea></div>
+          <div class="field"><label for="annLevel">Mức độ</label>
+            <select id="annLevel"><option value="info">Thông tin</option><option value="warn">Cảnh báo</option><option value="danger">Khẩn cấp</option></select>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit"><span class="ic ic-sm" data-icon="send"></span>Gửi thông báo</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Nhật ký hệ thống -->
+    <section class="tab-panel" id="aLogTab">
+      <div class="card">
+        <div class="card-head"><h2>Nhật ký hệ thống</h2><span class="muted" id="logNum"></span></div>
+        <ul class="activity" id="logList"></ul>
+      </div>
+    </section>
+
+    <!-- Vai trò & Phân quyền -->
+    <section class="tab-panel" id="aRolesTab">
+      <div class="card">
+        <div class="card-head"><h2>Ma trận phân quyền</h2></div>
+        <div style="overflow-x:auto"><table class="table perm-table">
+          <thead><tr><th>Chức năng</th><th>Khách</th><th>Người xem</th><th>Thành viên</th><th>Trưởng nhóm</th><th>Quản trị viên</th></tr></thead>
+          <tbody>
+            <tr><td>Xem dự án công khai</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Đăng ký / đăng nhập</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+            <tr><td>Tạo dự án mới (trở thành Trưởng nhóm)</td><td></td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Xem bảng công việc, lịch, hoạt động</td><td></td><td>✓</td><td>✓</td><td>✓</td><td>✓ (mọi dự án)</td></tr>
+            <tr><td>Bình luận, đính kèm tài liệu</td><td></td><td></td><td>✓</td><td>✓</td><td></td></tr>
+            <tr><td>Tạo công việc</td><td></td><td></td><td>✓ (cho mình)</td><td>✓</td><td></td></tr>
+            <tr><td>Kéo việc To-Do ↔ In Progress ↔ In Review</td><td></td><td></td><td>✓ (việc của mình)</td><td>✓</td><td></td></tr>
+            <tr><td>Duyệt việc sang Done / trả lại</td><td></td><td></td><td></td><td>✓</td><td></td></tr>
+            <tr><td>Giao, sửa, xoá công việc</td><td></td><td></td><td></td><td>✓</td><td></td></tr>
+            <tr><td>Mời thành viên, đổi vai trò, xoá thành viên</td><td></td><td></td><td></td><td>✓</td><td></td></tr>
+            <tr><td>Báo cáo dự án, xuất CSV</td><td></td><td></td><td></td><td>✓</td><td>✓</td></tr>
+            <tr><td>Công khai / sửa / xoá dự án</td><td></td><td></td><td></td><td>✓</td><td>✓ (xoá)</td></tr>
+            <tr><td>Khoá / mở khoá tài khoản</td><td></td><td></td><td></td><td></td><td>✓</td></tr>
+            <tr><td>Thông báo hệ thống, nhật ký hệ thống</td><td></td><td></td><td></td><td></td><td>✓</td></tr>
+          </tbody>
+        </table></div>
+        <p class="hint" style="padding:14px 22px">Vai trò Người xem / Thành viên / Trưởng nhóm được gán <b>riêng cho từng dự án</b>. Quản trị viên xác định theo email trong <code>firebase-config.js</code> và <code>firestore.rules</code>.</p>
       </div>
     </section>
   </main>
+</div>
+
+<!-- Khoá tài khoản -->
+<div class="modal-backdrop" id="banModal">
+  <form class="modal" id="banForm">
+    <h3>Khoá tài khoản</h3>
+    <p class="sub" id="banSub"></p>
+    <div class="field"><label for="banReason">Lý do khoá *</label>
+      <select id="banPreset">
+        <option value="">— Chọn lý do —</option>
+        <option>Spam / gửi nội dung rác</option>
+        <option>Nội dung không phù hợp</option>
+        <option>Mạo danh người khác</option>
+        <option>Vi phạm điều khoản sử dụng</option>
+      </select>
+    </div>
+    <div class="field"><input id="banReason" maxlength="200" placeholder="Hoặc nhập lý do khác..."></div>
+    <p class="hint">Người dùng bị khoá sẽ không truy cập được dự án nào cho đến khi được mở khoá.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Huỷ</button>
+      <button type="submit" class="btn btn-danger">Khoá tài khoản</button>
+    </div>
+  </form>
 </div>
 
 <script src="assets/js/icons.js"></script>

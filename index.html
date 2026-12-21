@@ -83,45 +83,10 @@
             <h2>Dự án <span class="grad-text">công khai</span></h2>
             <p>Khám phá các dự án công khai để xem tiến độ và thông tin.</p>
           </div>
-          <a href="#" class="link" data-toast="Đăng nhập để xem toàn bộ dự án">Xem tất cả <span class="ic ic-sm" data-icon="chevron-right"></span></a>
+          <a href="#public" class="link" id="pubAll" hidden>Xem tất cả <span class="ic ic-sm" data-icon="chevron-right"></span></a>
         </div>
-        <div class="pub-grid">
-          <article class="pub">
-            <div class="pub-cover g1"><span class="tag">Công nghệ thông tin</span><span class="ic" data-icon="cart"></span></div>
-            <div class="pub-body">
-              <h3>Website bán hàng</h3>
-              <p>Xây dựng website bán hàng online với giỏ hàng và thanh toán.</p>
-              <div class="pub-meta"><span><span class="ic ic-xs" data-icon="users"></span>12 thành viên</span><span class="accent">Công khai</span></div>
-              <div class="pub-prog"><div class="progress"><span style="width:60%"></span></div>60%</div>
-            </div>
-          </article>
-          <article class="pub">
-            <div class="pub-cover g2"><span class="tag">Phần mềm</span><span class="ic" data-icon="kanban"></span></div>
-            <div class="pub-body">
-              <h3>Ứng dụng quản lý công việc</h3>
-              <p>Ứng dụng giúp quản lý và phân công công việc theo nhóm.</p>
-              <div class="pub-meta"><span><span class="ic ic-xs" data-icon="users"></span>8 thành viên</span><span class="accent">Công khai</span></div>
-              <div class="pub-prog"><div class="progress"><span style="width:45%"></span></div>45%</div>
-            </div>
-          </article>
-          <article class="pub">
-            <div class="pub-cover g3"><span class="tag">Giáo dục</span><span class="ic" data-icon="graduation"></span></div>
-            <div class="pub-body">
-              <h3>Hệ thống đào tạo trực tuyến</h3>
-              <p>Nền tảng học trực tuyến với khoá học và bài kiểm tra.</p>
-              <div class="pub-meta"><span><span class="ic ic-xs" data-icon="users"></span>15 thành viên</span><span class="accent">Công khai</span></div>
-              <div class="pub-prog"><div class="progress"><span style="width:30%"></span></div>30%</div>
-            </div>
-          </article>
-          <article class="pub">
-            <div class="pub-cover g4"><span class="tag">Nhân sự</span><span class="ic" data-icon="briefcase"></span></div>
-            <div class="pub-body">
-              <h3>Quản lý nhân sự</h3>
-              <p>Hệ thống quản lý thông tin nhân sự và chấm công.</p>
-              <div class="pub-meta"><span><span class="ic ic-xs" data-icon="users"></span>6 thành viên</span><span class="accent">Công khai</span></div>
-              <div class="pub-prog"><div class="progress"><span style="width:70%"></span></div>70%</div>
-            </div>
-          </article>
+        <div class="pub-grid" id="pubGrid">
+          <div class="pub-empty empty">Đang tải dự án công khai...</div>
         </div>
         <p id="pubEmpty" class="empty" style="display:none">Không tìm thấy dự án phù hợp.</p>
       </section>
@@ -165,5 +130,6 @@
 
 <script src="assets/js/icons.js"></script>
 <script src="assets/js/app.js"></script>
+<script type="module" src="assets/js/public-list.js"></script>
 </body>
 </html>

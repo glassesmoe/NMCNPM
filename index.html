@@ -25,9 +25,10 @@
       <span class="ic ic-sm" data-icon="search"></span>
       <input id="pubSearch" type="search" placeholder="Tìm dự án công khai...">
     </label>
-    <button class="btn btn-primary" data-open="roleModal">
+    <a class="btn btn-outline btn-text" href="login.html?mode=register">Đăng ký</a>
+    <a class="btn btn-primary" href="login.html">
       <span class="ic ic-sm" data-icon="login"></span><span class="btn-text">Đăng nhập</span>
-    </button>
+    </a>
   </header>
 
   <div class="guest-body">
@@ -134,10 +135,10 @@
 
       <section class="cta-band">
         <div>
-          <h3>Bạn đã có tài khoản?</h3>
-          <p>Đăng nhập để sử dụng đầy đủ các tính năng của hệ thống.</p>
+          <h3>Bắt đầu với TaskManager</h3>
+          <p>Đăng nhập hoặc tạo tài khoản bằng email để dùng đầy đủ tính năng.</p>
         </div>
-        <button class="btn" data-open="roleModal">Đăng nhập ngay <span class="ic ic-sm" data-icon="chevron-right"></span></button>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="login.html">Đăng nhập ngay <span class="ic ic-sm" data-icon="chevron-right"></span></a><a class="btn btn-ghost-light" href="login.html?mode=register">Tạo tài khoản</a></div>
       </section>
     </main>
 
@@ -161,20 +162,6 @@
   </div>
 </div>
 
-<!-- Chọn vai trò (demo đăng nhập) -->
-<div class="modal-backdrop" id="roleModal">
-  <div class="modal" role="dialog" aria-labelledby="roleTitle">
-    <h3 id="roleTitle">Đăng nhập (bản demo)</h3>
-    <p class="sub">Chọn vai trò để xem giao diện tương ứng.</p>
-    <div class="role-list">
-      <a class="role-opt" href="admin.html"><span class="ri"><span class="ic" data-icon="shield"></span></span><div><b>Quản trị viên</b><small>Quản lý người dùng, hệ thống</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
-      <a class="role-opt" href="leader.html"><span class="ri"><span class="ic" data-icon="target"></span></span><div><b>Trưởng nhóm (Leader)</b><small>Tạo dự án, phân công, kiểm duyệt</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
-      <a class="role-opt" href="member.html"><span class="ri"><span class="ic" data-icon="kanban"></span></span><div><b>Thành viên (Member)</b><small>Bảng Kanban công việc của tôi</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
-      <a class="role-opt" href="viewer.html"><span class="ri"><span class="ic" data-icon="eye"></span></span><div><b>Người xem (Viewer)</b><small>Xem tiến độ – chỉ đọc</small></div><span class="ic ic-sm chev" data-icon="chevron-right"></span></a>
-    </div>
-    <div class="modal-actions"><button class="btn btn-ghost" data-close>Đóng</button></div>
-  </div>
-</div>
 
 <script src="assets/js/icons.js"></script>
 <script src="assets/js/app.js"></script>

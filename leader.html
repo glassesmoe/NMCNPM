@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="auth-pending">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -27,7 +27,7 @@
     </nav>
     <div class="nav-foot">
       <a href="#" data-toast="Trung tâm trợ giúp"><span class="ic" data-icon="help"></span><span>Trợ giúp</span></a>
-      <a href="index.html"><span class="ic" data-icon="logout"></span><span>Đăng xuất</span></a>
+      <a href="login.html" data-logout><span class="ic" data-icon="logout"></span><span>Đăng xuất</span></a>
     </div>
   </aside>
   <div class="scrim"></div>
@@ -38,15 +38,22 @@
     <button class="icon-btn" data-toast="Bạn có 2 công việc chờ kiểm duyệt" data-toast-icon="bell" aria-label="Thông báo"><span class="ic" data-icon="bell"></span><span class="dot-badge"></span></button>
     <div class="user-menu">
       <button class="user-chip" data-dropdown="userDd">
-        <span class="avatar lg c2">NA</span>
-        <span class="who"><b>Nguyễn Văn A</b><small>Trưởng nhóm</small></span>
+        <span class="avatar lg c2" data-user-initials>…</span>
+        <span class="who"><b data-user-name>…</b><small>Trưởng nhóm</small></span>
         <span class="ic ic-sm muted" data-icon="chevron-down"></span>
       </button>
       <div class="dropdown" id="userDd">
+        <div class="dd-email" data-user-email></div>
+        <div class="dd-label">Xem giao diện</div>
+        <a href="member.html"><span class="ic ic-sm" data-icon="kanban"></span>Thành viên</a>
+        <a href="leader.html"><span class="ic ic-sm" data-icon="target"></span>Trưởng nhóm</a>
+        <a href="viewer.html"><span class="ic ic-sm" data-icon="eye"></span>Người xem</a>
+        <a href="admin.html" data-admin-only hidden><span class="ic ic-sm" data-icon="shield"></span>Quản trị viên</a>
+        <hr>
         <a href="#" data-toast="Hồ sơ cá nhân"><span class="ic ic-sm" data-icon="user"></span>Hồ sơ</a>
         <a href="member.html"><span class="ic ic-sm" data-icon="kanban"></span>Công việc của tôi</a>
         <hr>
-        <a href="index.html"><span class="ic ic-sm" data-icon="logout"></span>Đăng xuất</a>
+        <a href="login.html" data-logout><span class="ic ic-sm" data-icon="logout"></span>Đăng xuất</a>
       </div>
     </div>
   </header>
@@ -54,7 +61,7 @@
   <main class="main">
     <div class="page-head">
       <div>
-        <h1>Xin chào, <span class="grad-text">Nguyễn Văn A</span></h1>
+        <h1>Xin chào, <span class="grad-text" data-user-name>…</span></h1>
         <p>Bạn đang quản lý 3 dự án. Hãy theo dõi tiến độ và đảm bảo mọi thứ diễn ra đúng kế hoạch.</p>
       </div>
     </div>
@@ -214,5 +221,6 @@
 
 <script src="assets/js/icons.js"></script>
 <script src="assets/js/app.js"></script>
+<script type="module" src="assets/js/guard.js"></script>
 </body>
 </html>

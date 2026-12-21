@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng nhập – TaskManager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="auth">
+<div class="auth">
+
+  <!-- Panel thương hiệu -->
+  <aside class="auth-brand">
+    <a href="index.html" class="logo logo-light">
+      <span class="logo-mark"><span class="ic" data-icon="logo"></span></span>
+      <span class="logo-name">TaskManager</span>
+    </a>
+    <div class="auth-brand-body">
+      <h2>Quản lý công việc nhóm <br>gọn gàng, rõ tiến độ.</h2>
+      <p>Tạo dự án, phân công công việc và theo dõi trên bảng Kanban – tất cả ở một nơi.</p>
+      <ul class="auth-points">
+        <li><span class="ic ic-sm" data-icon="check-circle"></span>Bảng Kanban kéo thả 4 trạng thái</li>
+        <li><span class="ic ic-sm" data-icon="check-circle"></span>Mời thành viên, phân quyền theo dự án</li>
+        <li><span class="ic ic-sm" data-icon="check-circle"></span>Theo dõi tiến độ & nghiệm thu công việc</li>
+      </ul>
+    </div>
+    <div class="auth-card-float">
+      <div class="mb-title">Tiến độ dự án <span>75%</span></div>
+      <div class="progress"><span style="width:75%"></span></div>
+      <div class="avatars"><span class="avatar c1">LA</span><span class="avatar c2">QH</span><span class="avatar c3">MA</span><span class="avatar more">+2</span></div>
+    </div>
+    <div class="auth-ring r1"></div><div class="auth-ring r2"></div>
+  </aside>
+
+  <!-- Biểu mẫu -->
+  <main class="auth-main">
+    <a href="index.html" class="link auth-back"><span class="ic ic-sm" data-icon="chevron-left"></span>Về trang chủ</a>
+
+    <div class="auth-box">
+      <div class="auth-alert warn" id="cfgAlert" hidden>
+        <span class="ic" data-icon="alert"></span>
+        <div><b>Chưa kết nối Firebase.</b> Điền cấu hình trong <code>assets/js/firebase-config.js</code> để đăng nhập/đăng ký hoạt động.</div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button class="auth-tab active" data-view="login" role="tab">Đăng nhập</button>
+        <button class="auth-tab" data-view="register" role="tab">Đăng ký</button>
+      </div>
+
+      <div class="auth-alert" id="msg" hidden></div>
+
+      <!-- Đăng nhập -->
+      <form class="auth-view active" id="vLogin" data-view="login" novalidate>
+        <h1>Chào mừng trở lại 👋</h1>
+        <p class="sub">Đăng nhập bằng email và mật khẩu của bạn.</p>
+        <div class="field">
+          <label for="lEmail">Email</label>
+          <div class="input-ic"><span class="ic ic-sm" data-icon="mail"></span><input id="lEmail" type="email" autocomplete="email" placeholder="ban@example.com" required></div>
+        </div>
+        <div class="field">
+          <label for="lPass">Mật khẩu</label>
+          <div class="input-ic"><span class="ic ic-sm" data-icon="lock"></span><input id="lPass" type="password" autocomplete="current-password" placeholder="••••••••" required><button type="button" class="eye" data-eye="lPass" aria-label="Hiện mật khẩu"><span class="ic ic-sm" data-icon="eye"></span></button></div>
+        </div>
+        <div class="auth-row">
+          <label class="check"><input type="checkbox" id="lRemember" checked> Ghi nhớ đăng nhập</label>
+          <a href="#" class="link" data-go="forgot">Quên mật khẩu?</a>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg">Đăng nhập</button>
+        <p class="auth-foot">Chưa có tài khoản? <a href="#" class="link" data-go="register">Đăng ký ngay</a></p>
+      </form>
+
+      <!-- Đăng ký -->
+      <form class="auth-view" id="vRegister" data-view="register" novalidate>
+        <h1>Tạo tài khoản mới</h1>
+        <p class="sub">Miễn phí – chỉ cần email và mật khẩu.</p>
+        <div class="field">
+          <label for="rName">Họ và tên</label>
+          <div class="input-ic"><span class="ic ic-sm" data-icon="user"></span><input id="rName" autocomplete="name" placeholder="Nguyễn Văn A" required></div>
+        </div>
+        <div class="field">
+          <label for="rEmail">Email</label>
+          <div class="input-ic"><span class="ic ic-sm" data-icon="mail"></span><input id="rEmail" type="email" autocomplete="email" placeholder="ban@example.com" required></div>
+        </div>
+        <div class="field">
+          <label for="rPass">Mật khẩu</label>
+          <div class="input-ic"><span class="ic ic-sm" data-icon="lock"></span><input id="rPass" type="password" autocomplete="new-password" placeholder="Ít nhất 8 ký tự" required><button type="button" class="eye" data-eye="rPass" aria-label="Hiện mật khẩu"><span class="ic ic-sm" data-icon="eye"></span></button></div>
+          <div class="strength" id="strength"><span></span><span></span><span></span><span></span></div>
+          <small class="hint" id="strengthText">Dùng ít nhất 8 ký tự, có chữ hoa, chữ thường và số.</small>
+        </div>
+        <div class="field">
+          <label for="rPass2">Nhập lại mật khẩu</label>
+          <div class="input-ic"><span class="ic ic-sm" data-icon="lock"></span><input id="rPass2" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu" required></div>
+        </div>
+        <label class="check" style="margin-bottom:16px"><input type="checkbox" id="rAgree"> Tôi đồng ý với điều khoản sử dụng</label>
+        <button type="submit" class="btn btn-primary btn-block btn-lg">Tạo tài khoản</button>
+        <p class="auth-foot">Đã có tài khoản? <a href="#" class="link" data-go="login">Đăng nhập</a></p>
+      </form>
+
+      <!-- Quên mật khẩu -->
+      <form class="auth-view" id="vForgot" data-view="forgot" novalidate>
+        <h1>Quên mật khẩu?</h1>
+        <p class="sub">Nhập email đã đăng ký, chúng tôi sẽ gửi liên kết đặt lại mật khẩu.</p>
+        <div class="field">
+          <label for="fEmail">Email</label>
+          <div class="input-ic"><span class="ic ic-sm" data-icon="mail"></span><input id="fEmail" type="email" autocomplete="email" placeholder="ban@example.com" required></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg">Gửi liên kết đặt lại</button>
+        <p class="auth-foot"><a href="#" class="link" data-go="login"><span class="ic ic-sm" data-icon="chevron-left"></span>Quay lại đăng nhập</a></p>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script type="module" src="assets/js/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+/* Trang Tổng quan: dự án của tôi, lời mời, công việc được giao */
+import { initShell, esc, icon, paint, toast, rolePill, coverFor, avatar } from "./shell.js";
+import { displayName } from "./auth.js";
+import {
+  watchTasks, createProject, respondInvite, getUsers, ROLES, STATUS, PRIORITY, PROJECT_STATUS,
+  isOverdue, fmtDate, todayISO, tsMillis, dbError
+} from "./data.js";
+
+const $ = (s) => document.querySelector(s);
+let ME = null;
+let projects = [];
+const tasksBy = {};       // pid → tasks[]
+const unsubs = {};        // pid → unsubscribe
+
+/* ---------- Đồng bộ task của từng dự án ---------- */
+function syncTaskWatchers() {
+  const ids = new Set(projects.map((p) => p.id));
+  Object.keys(unsubs).forEach((pid) => { if (!ids.has(pid)) { unsubs[pid](); delete unsubs[pid]; delete tasksBy[pid]; } });
+  projects.forEach((p) => {
+    if (unsubs[p.id]) return;
+    unsubs[p.id] = watchTasks(p.id, (list) => { tasksBy[p.id] = list; render(); }, (e) => console.error(e));
+  });
+}
+
+const progressOf = (pid) => {
+  const t = tasksBy[pid] || [];
+  return t.length ? Math.round((t.filter((x) => x.status === "done").length / t.length) * 100) : 0;
+};
+
+/* ---------- Hiển thị ---------- */
+function renderStats() {
+  const leading = projects.filter((p) => p.members[ME.uid] === "LEADER").length;
+  const mine = projects.flatMap((p) => (tasksBy[p.id] || []).filter((t) => t.assigneeUid === ME.uid));
+  const open = mine.filter((t) => t.status !== "done");
+  const late = mine.filter(isOverdue);
+  const all = projects.flatMap((p) => tasksBy[p.id] || []);
+  const rate = all.length ? Math.round((all.filter((t) => t.status === "done").length / all.length) * 100) : 0;
+  $("#stProjects").textContent = projects.length;
+  $("#stProjectsSub").innerHTML = `<b>${leading}</b> dự án bạn là trưởng nhóm`;
+  $("#stMine").textContent = open.length;
+  $("#stMineSub").innerHTML = `<b>${mine.filter((t) => t.status === "review").length}</b> việc đang chờ duyệt`;
+  $("#stLate").textContent = late.length;
+  $("#stRate").textContent = rate + "%";
+  $("#stRateBar").style.width = rate + "%";
+  $("#helloSub").textContent = projects.length
+    ? `Bạn đang tham gia ${projects.length} dự án${leading ? `, làm trưởng nhóm ở ${leading} dự án` : ""}. Hãy theo dõi tiến độ và hoàn thành đúng hạn.`
+    : "Bạn chưa tham gia dự án nào. Hãy tạo dự án đầu tiên hoặc chờ lời mời từ trưởng nhóm.";
+}
+
+function renderProjects() {
+  const box = $("#projList");
+  if (!projects.length) {
+    box.innerHTML = `<div class="empty-state">${icon("folder-plus", "ic-lg")}<b>Chưa có dự án nào</b><p>Tạo dự án mới để bắt đầu – bạn sẽ là trưởng nhóm.</p><button class="btn btn-primary btn-sm" data-open="projectModal">${icon("plus", "ic-sm")}Tạo dự án</button></div>`;
+    paint(box); return;
+  }
+  const text = $("#projSearch").value.trim().toLowerCase();
+  const role = $("#projRole").value;
+  let list = projects.filter((p) => (role === "all" || p.members[ME.uid] === role) &&
+    ((p.name || "") + " " + (p.description || "")).toLowerCase().includes(text));
+  if ($("#projSort").value === "progress") list = list.slice().sort((a, b) => progressOf(b.id) - progressOf(a.id));
+  if ($("#projSort").value === "name") list = list.slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
+
+  box.innerHTML = list.map((p) => {
+    const cv = coverFor(p.id);
+    const pct = progressOf(p.id);
+    const st = PROJECT_STATUS[p.status] || PROJECT_STATUS.ACTIVE;
+    const n = (tasksBy[p.id] || []).length;
+    return `<a class="proj" href="project.html?id=${encodeURIComponent(p.id)}">
+      <span class="cover thumb ${cv.cls}">${icon(cv.icon, "ic-lg")}</span>
+      <div>
+        <h3>${esc(p.name)} ${rolePill(p.members[ME.uid])}</h3>
+        <p>${esc(p.description || "Chưa có mô tả.")}</p>
+        <div class="meta-row">${icon("users", "ic-xs")}${p.memberIds.length} thành viên · ${icon("check-square", "ic-xs")}${n} công việc</div>
+      </div>
+      <div class="meta">
+        <span class="pill ${st.pill}">${st.label}</span>
+        <div class="meta-row"><div class="progress"><span style="width:${pct}%"></span></div><b>${pct}%</b></div>
+        <div class="meta-row">${icon("calendar", "ic-xs")}${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}</div>
+      </div>
+    </a>`;
+  }).join("") || `<div class="empty">Không có dự án phù hợp.</div>`;
+  paint(box);
+}
+
+function renderMyTasks() {
+  const box = $("#myTasks");
+  const list = projects.flatMap((p) => (tasksBy[p.id] || [])
+    .filter((t) => t.assigneeUid === ME.uid && t.status !== "done")
+    .map((t) => ({ ...t, project: p })))
+    .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+  $("#myTaskNum").textContent = list.length ? `${list.length} việc chưa xong` : "";
+  box.innerHTML = list.map((t) => {
+    const s = STATUS[t.status], pr = PRIORITY[t.priority] || PRIORITY.mid;
+    const late = isOverdue(t);
+    return `<a class="mt ${pr.cls}" href="project.html?id=${encodeURIComponent(t.project.id)}&task=${encodeURIComponent(t.id)}">
+      <div class="mt-main"><b>${esc(t.title)}</b><small>${icon("folder", "ic-xs")}${esc(t.project.name)}</small></div>
+      <div class="mt-side"><span class="pill ${s.pill}">${s.label}</span>
+      <small class="${late ? "late" : ""}">${icon("calendar", "ic-xs")}${t.due ? fmtDate(t.due) : "Không hạn"}${late ? " · Quá hạn" : ""}</small></div>
+    </a>`;
+  }).join("") || `<div class="empty-state small">${icon("check-circle", "ic-lg")}<b>Không có việc nào đang chờ bạn</b><p>Việc được giao cho bạn sẽ hiện ở đây.</p></div>`;
+  paint(box);
+}
+
+function renderInvites(list) {
+  const card = $("#invites");
+  card.hidden = !list.length;
+  $("#inviteNum").textContent = list.length;
+  $("#inviteList").innerHTML = list.map((inv) => `
+    <div class="invite" data-id="${esc(inv.id)}">
+      <span class="thumb ${coverFor(inv.projectId).cls}">${icon("folder-plus")}</span>
+      <div class="inv-text"><b>${esc(inv.invitedByName || "Trưởng nhóm")}</b> mời bạn tham gia <b>${esc(inv.projectName)}</b> với vai trò ${rolePill(inv.role)}</div>
+      <div class="inv-actions">
+        <button class="btn btn-ghost btn-sm" data-decline>Từ chối</button>
+        <button class="btn btn-primary btn-sm" data-accept>${icon("check", "ic-sm")}Chấp nhận</button>
+      </div>
+    </div>`).join("");
+  paint(card);
+  $("#inviteList").querySelectorAll(".invite").forEach((row) => {
+    const inv = list.find((i) => i.id === row.dataset.id);
+    const act = async (accept) => {
+      row.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      try {
+        await respondInvite(inv, ME, accept);
+        toast(accept ? `Đã tham gia “${inv.projectName}”` : "Đã từ chối lời mời", accept ? "check-circle" : "close");
+        if (accept) setTimeout(() => (location.href = "project.html?id=" + encodeURIComponent(inv.projectId)), 700);
+      } catch (e) { toast(dbError(e), "alert"); row.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+    };
+    row.querySelector("[data-accept]").onclick = () => act(true);
+    row.querySelector("[data-decline]").onclick = () => act(false);
+  });
+  if (location.hash === "#invites" && list.length) card.scrollIntoView({ behavior: "smooth" });
+}
+
+let raf = 0;
+function render() {
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(() => { if (!ME) return; renderStats(); renderProjects(); renderMyTasks(); });
+}
+
+/* ---------- Tạo dự án ---------- */
+$("#projectForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("#pName").value.trim();
+  if (!name) return $("#pName").focus();
+  const s = $("#pStart").value, en = $("#pEnd").value;
+  if (s && en && en < s) return toast("Ngày kết thúc phải sau ngày bắt đầu.", "alert");
+  const btn = e.target.querySelector("[type=submit]");
+  btn.disabled = true; btn.textContent = "Đang tạo...";
+  try {
+    const id = await createProject(ME, { name, description: $("#pDesc").value, startDate: s, endDate: en });
+    toast("Đã tạo dự án mới", "folder-plus");
+    location.href = "project.html?id=" + encodeURIComponent(id);
+  } catch (err) { toast(dbError(err), "alert"); btn.disabled = false; btn.textContent = "Tạo dự án"; }
+});
+
+["#projSearch", "#projRole", "#projSort"].forEach((s) => $(s).addEventListener(s === "#projSearch" ? "input" : "change", renderProjects));
+
+/* ---------- Khởi động ---------- */
+(async () => {
+  const { user } = await initShell({
+    active: "dashboard",
+    onProjects: (list) => { projects = list; syncTaskWatchers(); render(); },
+    onInvites: renderInvites,
+    onError: (e) => { $("#projList").innerHTML = `<div class="empty">Không tải được dự án: ${esc(dbError(e))}</div>`; }
+  });
+  ME = user;
+  render();
+  $("#helloName").textContent = displayName(user);
+  $("#pStart").value = todayISO();
+  if (new URLSearchParams(location.search).get("new")) document.getElementById("projectModal").classList.add("open");
+})();

@@ -1,0 +1,122 @@
+rules_version = '2';
+
+// =========================================================
+// TaskManager – Firestore Security Rules
+// Vai trò hệ thống : ADMIN (theo email) / USER
+// Vai trò dự án    : LEADER / MEMBER / VIEWER  (projects/{id}.members[uid])
+// =========================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn()   { return request.auth != null; }
+    function uid()        { return request.auth.uid; }
+    function myEmail()    { return request.auth.token.email.lower(); }
+    function isAdmin()    { return signedIn() && myEmail() in ['dangkhoaisme2006@gmail.com']; }
+
+    function projectData(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
+    function roleOf(pid)      { return projectData(pid).members.get(uid(), ''); }
+
+    function changed()     { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function membersDiff() { return request.resource.data.members.diff(resource.data.members); }
+    function pendingDiff() { return request.resource.data.get('pendingInvites', {}).diff(resource.data.get('pendingInvites', {})); }
+
+    // Dự án luôn có ít nhất 1 LEADER, memberIds khớp members, vai trò hợp lệ
+    function validMembers() {
+      return request.resource.data.members.values().hasAny(['LEADER'])
+        && request.resource.data.members.values().hasOnly(['LEADER', 'MEMBER', 'VIEWER'])
+        && request.resource.data.memberIds.toSet() == request.resource.data.members.keys().toSet();
+    }
+
+    function invitePath(pid) { return /databases/$(database)/documents/invitations/$(pid + '_' + myEmail()); }
+    function hasInvite(pid)  { return exists(invitePath(pid)) && get(invitePath(pid)).data.status == 'PENDING'; }
+
+    // ---------- Người dùng ----------
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && uid() == userId && request.resource.data.emailLower == myEmail();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Dự án ----------
+    match /projects/{pid} {
+      allow read: if signedIn() && (uid() in resource.data.memberIds || isAdmin());
+
+      // Người tạo dự án tự động là LEADER duy nhất
+      allow create: if signedIn()
+        && request.resource.data.createdBy == uid()
+        && request.resource.data.members.keys().hasOnly([uid()])
+        && request.resource.data.members[uid()] == 'LEADER'
+        && request.resource.data.memberIds == [uid()];
+
+      allow update: if signedIn() && validMembers() && (
+        // 1) LEADER sửa thông tin, đổi vai trò, mời / xoá thành viên
+        (resource.data.members.get(uid(), '') == 'LEADER'
+          && request.resource.data.createdBy == resource.data.createdBy)
+        // 2) Người được mời chấp nhận lời mời: chỉ thêm chính mình với đúng vai trò được mời
+        || (hasInvite(pid)
+          && changed().hasOnly(['members', 'memberIds', 'pendingInvites'])
+          && membersDiff().addedKeys() == [uid()].toSet()
+          && membersDiff().changedKeys().size() == 0
+          && membersDiff().removedKeys().size() == 0
+          && request.resource.data.members[uid()] == get(invitePath(pid)).data.role
+          && pendingDiff().affectedKeys().hasOnly([myEmail()]))
+        // 3) Người được mời từ chối: chỉ xoá lời mời của chính mình
+        || (hasInvite(pid)
+          && changed().hasOnly(['pendingInvites'])
+          && pendingDiff().affectedKeys().hasOnly([myEmail()]))
+        // 4) Thành viên tự rời dự án
+        || (uid() in resource.data.memberIds
+          && changed().hasOnly(['members', 'memberIds'])
+          && membersDiff().removedKeys() == [uid()].toSet()
+          && membersDiff().addedKeys().size() == 0
+          && membersDiff().changedKeys().size() == 0)
+      );
+
+      allow delete: if signedIn() && (resource.data.members.get(uid(), '') == 'LEADER' || isAdmin());
+
+      // ---------- Công việc ----------
+      match /tasks/{tid} {
+        allow read: if signedIn() && (roleOf(pid) != '' || isAdmin());
+
+        // LEADER tạo mọi việc; MEMBER chỉ tự tạo việc giao cho mình
+        allow create: if signedIn() && (
+          roleOf(pid) == 'LEADER'
+          || (roleOf(pid) == 'MEMBER'
+            && request.resource.data.assigneeUid == uid()
+            && request.resource.data.createdBy == uid()
+            && request.resource.data.status in ['todo', 'progress']));
+
+        // LEADER sửa tất cả (kể cả nghiệm thu → done);
+        // MEMBER chỉ đổi trạng thái việc của mình giữa todo / progress / review
+        allow update: if signedIn() && (
+          roleOf(pid) == 'LEADER'
+          || (roleOf(pid) == 'MEMBER'
+            && resource.data.assigneeUid == uid()
+            && changed().hasOnly(['status', 'updatedAt', 'updatedBy'])
+            && resource.data.status != 'done'
+            && request.resource.data.status in ['todo', 'progress', 'review']));
+
+        allow delete: if signedIn() && (roleOf(pid) == 'LEADER' || isAdmin());
+      }
+    }
+
+    // ---------- Lời mời ----------
+    // id = <projectId>_<email>
+    match /invitations/{iid} {
+      allow read: if signedIn() && (resource.data.email == myEmail() || resource.data.invitedBy == uid());
+
+      allow create, update: if signedIn() && (
+        (roleOf(request.resource.data.projectId) == 'LEADER'
+          && iid == request.resource.data.projectId + '_' + request.resource.data.email
+          && request.resource.data.invitedBy == uid()
+          && request.resource.data.status == 'PENDING'
+          && request.resource.data.role in ['LEADER', 'MEMBER', 'VIEWER'])
+        || (resource != null
+          && resource.data.email == myEmail()
+          && changed().hasOnly(['status', 'respondedAt'])
+          && request.resource.data.status in ['ACCEPTED', 'DECLINED']));
+
+      allow delete: if signedIn() && (resource.data.invitedBy == uid() || roleOf(resource.data.projectId) == 'LEADER');
+    }
+  }
+}

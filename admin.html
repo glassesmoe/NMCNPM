@@ -3,122 +3,50 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tổng quan hệ thống – TaskManager</title>
+  <title>Quản trị hệ thống – TaskManager</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body data-page="admin" data-require="admin">
+<body data-page="admin">
 <div class="app">
-
-  <aside class="sidebar">
-    <div class="sidebar-brand">
-      <a href="index.html" class="logo"><span class="logo-mark"><span class="ic" data-icon="logo"></span></span><span class="logo-name">TaskManager</span><span class="mvp">MVP</span></a>
-    </div>
-    <nav class="nav">
-      <a href="#" class="active"><span class="ic" data-icon="home"></span><span>Tổng quan</span></a>
-      <a href="#"><span class="ic" data-icon="user"></span><span>Người dùng</span></a>
-      <a href="#"><span class="ic" data-icon="shield"></span><span>Vai trò & Phân quyền</span></a>
-      <a href="#"><span class="ic" data-icon="folder"></span><span>Dự án</span></a>
-      <a href="#"><span class="ic" data-icon="check-square"></span><span>Công việc</span></a>
-      <a href="#"><span class="ic" data-icon="user-x"></span><span>Tài khoản vi phạm</span><span class="count">5</span></a>
-      <a href="#"><span class="ic" data-icon="chart"></span><span>Báo cáo</span></a>
-      <a href="#"><span class="ic" data-icon="database"></span><span>Sao lưu & CSDL</span></a>
-      <a href="#"><span class="ic" data-icon="file"></span><span>Nhật kí hệ thống</span></a>
-      <a href="#"><span class="ic" data-icon="bell"></span><span>Thông báo</span></a>
-      <a href="#"><span class="ic" data-icon="settings"></span><span>Cài đặt hệ thống</span></a>
-    </nav>
-    <div class="nav-foot">
-      <a href="#" data-toast="Trung tâm trợ giúp"><span class="ic" data-icon="help"></span><span>Trợ giúp</span></a>
-      <a href="login.html" data-logout><span class="ic" data-icon="logout"></span><span>Đăng xuất</span></a>
-    </div>
-  </aside>
+  <aside class="sidebar" id="sidebar"></aside>
   <div class="scrim"></div>
-
-  <header class="topbar">
-    <button class="icon-btn" data-toggle-sidebar aria-label="Thu gọn menu"><span class="ic" data-icon="menu"></span></button>
-    <div class="spacer"></div>
-    <button class="icon-btn" data-toast="Bạn có 3 thông báo mới" data-toast-icon="bell" aria-label="Thông báo"><span class="ic" data-icon="bell"></span><span class="dot-badge"></span></button>
-    <div class="user-menu">
-      <button class="user-chip" data-dropdown="userDd">
-        <span class="avatar lg c1" data-user-initials>…</span>
-        <span class="who"><b data-user-name>…</b><small>Quản trị viên</small></span>
-        <span class="ic ic-sm muted" data-icon="chevron-down"></span>
-      </button>
-      <div class="dropdown" id="userDd">
-        <div class="dd-email" data-user-email></div>
-        <div class="dd-label">Xem giao diện</div>
-        <a href="member.html"><span class="ic ic-sm" data-icon="kanban"></span>Thành viên</a>
-        <a href="leader.html"><span class="ic ic-sm" data-icon="target"></span>Trưởng nhóm</a>
-        <a href="viewer.html"><span class="ic ic-sm" data-icon="eye"></span>Người xem</a>
-        <a href="admin.html" data-admin-only hidden><span class="ic ic-sm" data-icon="shield"></span>Quản trị viên</a>
-        <hr>
-        <a href="#" data-toast="Hồ sơ cá nhân"><span class="ic ic-sm" data-icon="user"></span>Hồ sơ</a>
-        <a href="#" data-toast="Cài đặt tài khoản"><span class="ic ic-sm" data-icon="settings"></span>Cài đặt</a>
-        <hr>
-        <a href="login.html" data-logout><span class="ic ic-sm" data-icon="logout"></span>Đăng xuất</a>
-      </div>
-    </div>
-  </header>
+  <header class="topbar" id="topbar"></header>
 
   <main class="main">
     <div class="page-head">
       <div>
         <h1>Tổng quan hệ thống</h1>
-        <p>Theo dõi tình hình hoạt động của hệ thống.</p>
+        <p>Theo dõi tình hình hoạt động của toàn hệ thống (dữ liệu thời gian thực).</p>
       </div>
-      <button class="btn btn-primary" data-toast="Đang xuất báo cáo hệ thống..." data-toast-icon="chart"><span class="ic ic-sm" data-icon="chart"></span>Xuất báo cáo</button>
+      <button class="btn btn-primary" id="btnExport"><span class="ic ic-sm" data-icon="chart"></span>Xuất báo cáo CSV</button>
     </div>
 
     <section class="stats cols-5">
-      <div class="stat">
-        <div class="stat-top"><span class="stat-label">Người dùng</span><span class="stat-icon"><span class="ic" data-icon="user"></span></span></div>
-        <div class="stat-value">114</div>
-        <div class="stat-trend"><b>+12%</b> so với tuần trước</div>
-      </div>
-      <div class="stat">
-        <div class="stat-top"><span class="stat-label">Dự án</span><span class="stat-icon pink"><span class="ic" data-icon="folder"></span></span></div>
-        <div class="stat-value">19</div>
-        <div class="stat-trend"><b>+8%</b> so với tuần trước</div>
-      </div>
-      <div class="stat">
-        <div class="stat-top"><span class="stat-label">Công việc</span><span class="stat-icon blue"><span class="ic" data-icon="check-square"></span></span></div>
-        <div class="stat-value">129</div>
-        <div class="stat-trend"><b>+15%</b> so với tuần trước</div>
-      </div>
-      <div class="stat">
-        <div class="stat-top"><span class="stat-label">Tài khoản vi phạm</span><span class="stat-icon red"><span class="ic" data-icon="shield-off"></span></span></div>
-        <div class="stat-value">5</div>
-        <div class="stat-trend"><b class="down">+5%</b> so với tuần trước</div>
-      </div>
-      <div class="stat featured">
-        <div class="stat-top"><span class="stat-label">Dung lượng hệ thống</span><span class="stat-icon"><span class="ic" data-icon="database"></span></span></div>
-        <div class="stat-value">72%</div>
-        <div class="progress thin"><span style="width:72%"></span></div>
-        <div class="stat-trend">72 GB / 100 GB</div>
-      </div>
+      <div class="stat"><div class="stat-top"><span class="stat-label">Người dùng</span><span class="stat-icon"><span class="ic" data-icon="user"></span></span></div><div class="stat-value" id="aUsers">0</div><div class="stat-trend" id="aUsersSub">—</div></div>
+      <div class="stat"><div class="stat-top"><span class="stat-label">Dự án</span><span class="stat-icon pink"><span class="ic" data-icon="folder"></span></span></div><div class="stat-value" id="aProjects">0</div><div class="stat-trend" id="aProjectsSub">—</div></div>
+      <div class="stat"><div class="stat-top"><span class="stat-label">Công việc</span><span class="stat-icon blue"><span class="ic" data-icon="check-square"></span></span></div><div class="stat-value" id="aTasks">0</div><div class="stat-trend" id="aTasksSub">—</div></div>
+      <div class="stat"><div class="stat-top"><span class="stat-label">Việc quá hạn</span><span class="stat-icon red"><span class="ic" data-icon="alert"></span></span></div><div class="stat-value" id="aLate">0</div><div class="stat-trend">trên toàn hệ thống</div></div>
+      <div class="stat featured"><div class="stat-top"><span class="stat-label">Tỷ lệ hoàn thành</span><span class="stat-icon"><span class="ic" data-icon="chart"></span></span></div><div class="stat-value" id="aRate">0%</div><div class="progress thin"><span id="aRateBar" style="width:0%"></span></div><div class="stat-trend" id="aRateSub">—</div></div>
     </section>
 
     <section class="grid-2">
       <div class="card">
-        <div class="card-head"><h2>Dự án gần đây</h2><a href="#" class="link" data-toast="Danh sách tất cả dự án">Xem tất cả</a></div>
-        <table class="table">
-          <thead><tr><th>Tên dự án</th><th>Chủ sở hữu</th><th>Trạng thái</th></tr></thead>
-          <tbody id="recentProjects"></tbody>
-        </table>
-        <div class="pager" id="adminPager"><span class="on"></span><span></span><span></span></div>
+        <div class="card-head"><h2>Dự án gần đây</h2><span class="muted" id="projNum"></span></div>
+        <div style="overflow-x:auto">
+          <table class="table">
+            <thead><tr><th>Tên dự án</th><th>Trưởng nhóm</th><th>Thành viên</th><th>Tiến độ</th><th>Trạng thái</th></tr></thead>
+            <tbody id="aProjList"><tr><td colspan="5" class="empty">Đang tải...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="pager" id="aPager"></div>
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>Hoạt động hệ thống gần đây</h2><a href="#" class="link" data-toast="Mở nhật kí hệ thống">Xem tất cả</a></div>
-        <ul class="activity">
-          <li><span class="dot"></span><div class="txt"><b>Nguyễn Văn A</b> đã tạo dự án “Website bán hàng”</div><time>10 phút trước</time></li>
-          <li><span class="dot pink"></span><div class="txt"><b>Trần Thị B</b> đã cập nhật công việc “Viết tài liệu”</div><time>37 phút trước</time></li>
-          <li><span class="dot green"></span><div class="txt"><b>Lê Phúc C</b> đã hoàn thành “Test API”</div><time>42 phút trước</time></li>
-          <li><span class="dot amber"></span><div class="txt"><b>Phan Ngọc D</b> đã thêm người dùng mới</div><time>1 giờ trước</time></li>
-          <li><span class="dot"></span><div class="txt"><b>Phạm Hoàng E</b> đã sao lưu dữ liệu thành công</div><time>2 giờ trước</time></li>
-        </ul>
+        <div class="card-head"><h2>Người dùng</h2><label class="search" style="width:200px;height:36px"><span class="ic ic-sm" data-icon="search"></span><input id="uSearch" type="search" placeholder="Tìm người dùng..."></label></div>
+        <div class="members" id="aUserList"><div class="empty">Đang tải...</div></div>
       </div>
     </section>
 
@@ -126,14 +54,10 @@
       <div class="card-head"><h2>Quản trị nhanh</h2></div>
       <div class="card-body">
         <div class="quick cols-4">
-          <button class="qa" data-toast="Mở form thêm người dùng"><span class="qa-icon"><span class="ic" data-icon="user-plus"></span></span><span><b>Thêm người dùng</b><small>Tạo tài khoản cho người dùng mới.</small></span></button>
-          <button class="qa" data-toast="Mở form thêm dự án"><span class="qa-icon"><span class="ic" data-icon="folder-plus"></span></span><span><b>Thêm dự án</b><small>Tạo dự án mới cho hệ thống.</small></span></button>
-          <button class="qa" data-toast="Mở trang phân quyền"><span class="qa-icon"><span class="ic" data-icon="shield"></span></span><span><b>Phân quyền</b><small>Quản lý vai trò và phân quyền.</small></span></button>
-          <button class="qa" data-toast="Mở form tạo thông báo"><span class="qa-icon"><span class="ic" data-icon="bell"></span></span><span><b>Tạo thông báo</b><small>Gửi thông báo đến người dùng.</small></span></button>
-          <button class="qa" data-toast="Đang sao lưu dữ liệu..." data-toast-icon="database"><span class="qa-icon"><span class="ic" data-icon="database"></span></span><span><b>Sao lưu dữ liệu</b><small>Sao lưu dữ liệu hệ thống.</small></span></button>
-          <button class="qa" data-toast="Mở nhật kí hệ thống"><span class="qa-icon"><span class="ic" data-icon="file"></span></span><span><b>Nhật kí hệ thống</b><small>Xem nhật kí hoạt động của hệ thống.</small></span></button>
-          <button class="qa" data-toast="Mở báo cáo thống kê"><span class="qa-icon"><span class="ic" data-icon="chart"></span></span><span><b>Báo cáo thống kê</b><small>Xem báo cáo và thống kê.</small></span></button>
-          <button class="qa" data-toast="Mở cài đặt hệ thống"><span class="qa-icon"><span class="ic" data-icon="settings"></span></span><span><b>Cài đặt hệ thống</b><small>Cấu hình các thiết lập hệ thống.</small></span></button>
+          <a class="qa" href="dashboard.html?new=1"><span class="qa-icon"><span class="ic" data-icon="folder-plus"></span></span><span><b>Thêm dự án</b><small>Tạo dự án mới (bạn là trưởng nhóm).</small></span></a>
+          <a class="qa" href="https://console.firebase.google.com/project/nmcnpm-taskmanager/authentication/users" target="_blank" rel="noopener"><span class="qa-icon"><span class="ic" data-icon="user-plus"></span></span><span><b>Quản lý tài khoản</b><small>Khoá / xoá tài khoản trên Firebase.</small></span></a>
+          <a class="qa" href="https://console.firebase.google.com/project/nmcnpm-taskmanager/firestore" target="_blank" rel="noopener"><span class="qa-icon"><span class="ic" data-icon="database"></span></span><span><b>Cơ sở dữ liệu</b><small>Xem dữ liệu Firestore.</small></span></a>
+          <button class="qa" id="qaExport"><span class="qa-icon"><span class="ic" data-icon="file"></span></span><span><b>Báo cáo thống kê</b><small>Tải báo cáo dự án dạng CSV.</small></span></button>
         </div>
       </div>
     </section>
@@ -142,6 +66,6 @@
 
 <script src="assets/js/icons.js"></script>
 <script src="assets/js/app.js"></script>
-<script type="module" src="assets/js/guard.js"></script>
+<script type="module" src="assets/js/admin.js"></script>
 </body>
 </html>

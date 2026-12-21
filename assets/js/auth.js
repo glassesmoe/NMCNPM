@@ -11,9 +11,10 @@ import { firebaseConfig, ADMIN_EMAILS } from "./firebase-config.js";
 
 export const isConfigured = !!firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("DAN_");
 
-let auth = null;
+export let app = null;
+export let auth = null;
 if (isConfigured) {
-  const app = initializeApp(firebaseConfig);
+  app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   auth.languageCode = "vi";
 }
@@ -22,7 +23,7 @@ if (isConfigured) {
 export function isAdmin(user) {
   return !!user && ADMIN_EMAILS.map((e) => e.toLowerCase()).includes((user.email || "").toLowerCase());
 }
-export function homeFor(user) { return isAdmin(user) ? "admin.html" : "member.html"; }
+export function homeFor(user) { return isAdmin(user) ? "admin.html" : "dashboard.html"; }
 
 /* ---------- Thông báo lỗi tiếng Việt ---------- */
 const MESSAGES = {

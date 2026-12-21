@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="vi" class="auth-pending">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dự án – TaskManager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="project">
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="scrim"></div>
+  <header class="topbar" id="topbar"></header>
+
+  <main class="main">
+    <!-- Trạng thái: đang tải / lỗi -->
+    <div id="pState" class="empty-state big"><span class="ic ic-lg" data-icon="layers"></span><b>Đang tải dự án...</b></div>
+
+    <div id="pView" hidden>
+      <div class="crumbs"><a href="dashboard.html" class="link">Tổng quan</a><span class="ic ic-xs" data-icon="chevron-right"></span><span id="crumbName">Dự án</span></div>
+
+      <div class="page-head proj-head">
+        <div class="ph-left">
+          <span class="cover-lg thumb" id="pCover"></span>
+          <div>
+            <h1><span id="pName">…</span> <span id="pRole"></span> <span id="pStatus"></span></h1>
+            <p id="pDesc"></p>
+            <div class="ph-meta">
+              <span><span class="ic ic-sm" data-icon="calendar"></span><span id="pDates"></span></span>
+              <span class="avatars" id="pAvatars"></span>
+            </div>
+          </div>
+        </div>
+        <div class="ph-actions">
+          <button class="btn btn-outline" id="btnInvite" hidden><span class="ic ic-sm" data-icon="user-plus"></span>Mời thành viên</button>
+          <button class="btn btn-primary" id="btnAddTask" hidden><span class="ic ic-sm" data-icon="plus"></span>Thêm công việc</button>
+        </div>
+      </div>
+
+      <div class="role-banner" id="roleBanner" hidden></div>
+
+      <section class="stats cols-5">
+        <div class="stat"><div class="stat-top"><span class="stat-label">Tổng công việc</span><span class="stat-icon"><span class="ic" data-icon="list"></span></span></div><div class="stat-value" id="sTotal">0</div></div>
+        <div class="stat"><div class="stat-top"><span class="stat-label">Đang thực hiện</span><span class="stat-icon blue"><span class="ic" data-icon="clock"></span></span></div><div class="stat-value" id="sDoing">0</div></div>
+        <div class="stat"><div class="stat-top"><span class="stat-label">Chờ duyệt</span><span class="stat-icon amber"><span class="ic" data-icon="shield-check"></span></span></div><div class="stat-value" id="sReview">0</div></div>
+        <div class="stat"><div class="stat-top"><span class="stat-label">Quá hạn</span><span class="stat-icon red"><span class="ic" data-icon="alert"></span></span></div><div class="stat-value" id="sLate">0</div></div>
+        <div class="stat featured"><div class="stat-top"><span class="stat-label">Tiến độ dự án</span><span class="stat-icon"><span class="ic" data-icon="chart"></span></span></div><div class="stat-value" id="sPct">0%</div><div class="progress thin"><span id="sBar" style="width:0%"></span></div><div class="stat-trend" id="sDone">0 việc hoàn thành</div></div>
+      </section>
+
+      <div class="tabs-row">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="tKanban">Kanban</button>
+          <button class="tab" data-tab="tList">Danh sách</button>
+          <button class="tab" data-tab="tMembers">Thành viên <span class="tab-count" id="memCount">0</span></button>
+          <button class="tab" data-tab="tSettings" id="tabSettings" hidden>Cài đặt</button>
+        </div>
+        <div class="toolbar">
+          <label class="search" style="width:220px"><span class="ic ic-sm" data-icon="search"></span><input id="tSearch" type="search" placeholder="Tìm công việc..."></label>
+          <select id="tWho" class="select" aria-label="Người thực hiện">
+            <option value="all">Tất cả công việc</option>
+            <option value="mine">Việc của tôi</option>
+            <option value="none">Chưa giao</option>
+          </select>
+          <select id="tPrio" class="select" aria-label="Ưu tiên">
+            <option value="all">Ưu tiên: Tất cả</option>
+            <option value="high">Cao</option><option value="mid">Trung bình</option><option value="low">Thấp</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Kanban -->
+      <section class="tab-panel active" id="tKanban">
+        <div class="kanban" id="board">
+          <div class="col" data-status="todo"><div class="col-head"><span class="bar" style="background:#a99fc4"></span>To-Do<span class="num">0</span></div><div class="col-body"></div></div>
+          <div class="col" data-status="progress"><div class="col-head"><span class="bar" style="background:#8b3dff"></span>In Progress<span class="num">0</span></div><div class="col-body"></div></div>
+          <div class="col" data-status="review"><div class="col-head"><span class="bar" style="background:#f2a20c"></span>In Review<span class="num">0</span></div><div class="col-body"></div></div>
+          <div class="col" data-status="done"><div class="col-head"><span class="bar" style="background:#16b27c"></span>Done<span class="num">0</span></div><div class="col-body"></div></div>
+        </div>
+      </section>
+
+      <!-- Danh sách -->
+      <section class="tab-panel" id="tList">
+        <div class="card" style="overflow-x:auto">
+          <table class="table list-table">
+            <thead><tr><th>Công việc</th><th>Người thực hiện</th><th>Trạng thái</th><th>Ưu tiên</th><th>Hạn chót</th></tr></thead>
+            <tbody id="listBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Thành viên -->
+      <section class="tab-panel" id="tMembers">
+        <div class="grid-main-side">
+          <div class="card">
+            <div class="card-head"><h2>Thành viên dự án</h2></div>
+            <div class="members" id="memberList"></div>
+          </div>
+          <div class="side-stack">
+            <div class="card card-pad" id="inviteBox" hidden>
+              <h2 class="h2s">Mời thành viên</h2>
+              <p class="muted small-text">Người được mời đăng nhập bằng email này sẽ thấy lời mời ở trang Tổng quan.</p>
+              <form id="inviteForm">
+                <div class="field"><label for="iEmail">Email</label><input id="iEmail" type="email" required placeholder="ban@example.com"></div>
+                <div class="field"><label for="iRole">Vai trò</label>
+                  <select id="iRole"><option value="MEMBER">Thành viên – làm việc được giao</option><option value="VIEWER">Người xem – chỉ xem tiến độ</option><option value="LEADER">Trưởng nhóm – toàn quyền dự án</option></select>
+                </div>
+                <button class="btn btn-primary btn-block" type="submit"><span class="ic ic-sm" data-icon="mail"></span>Gửi lời mời</button>
+              </form>
+              <div id="pendingBox"></div>
+            </div>
+            <div class="card card-pad">
+              <h2 class="h2s">Quyền theo vai trò</h2>
+              <ul class="perm-list">
+                <li><span class="pill pill-purple">Trưởng nhóm</span> Tạo / giao / sửa / xoá việc, duyệt việc sang Done, mời & phân quyền, cài đặt dự án.</li>
+                <li><span class="pill pill-blue">Thành viên</span> Tự tạo việc cho mình, kéo việc của mình giữa To-Do → In Progress → In Review.</li>
+                <li><span class="pill pill-gray">Người xem</span> Chỉ xem bảng tiến độ, không chỉnh sửa.</li>
+              </ul>
+              <button class="btn btn-ghost btn-block" id="btnLeave"><span class="ic ic-sm" data-icon="logout"></span>Rời dự án</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Cài đặt (Leader) -->
+      <section class="tab-panel" id="tSettings">
+        <div class="grid-2">
+          <form class="card card-pad" id="settingsForm">
+            <h2 class="h2s">Thông tin dự án</h2>
+            <div class="field"><label for="sName">Tên dự án</label><input id="sName" required maxlength="80"></div>
+            <div class="field"><label for="sDesc">Mô tả</label><input id="sDesc" maxlength="200"></div>
+            <div class="field-row">
+              <div class="field"><label for="sStart">Ngày bắt đầu</label><input id="sStart" type="date"></div>
+              <div class="field"><label for="sEnd">Ngày kết thúc</label><input id="sEnd" type="date"></div>
+            </div>
+            <div class="field"><label for="sStatus">Trạng thái</label>
+              <select id="sStatus"><option value="ACTIVE">Đang thực hiện</option><option value="PAUSED">Tạm dừng</option><option value="CLOSED">Đã đóng</option></select>
+            </div>
+            <button class="btn btn-primary" type="submit">Lưu thay đổi</button>
+          </form>
+          <div class="card card-pad danger-zone">
+            <h2 class="h2s">Vùng nguy hiểm</h2>
+            <p class="muted">Xoá vĩnh viễn dự án cùng toàn bộ công việc. Thao tác này không thể hoàn tác.</p>
+            <button class="btn btn-danger" id="btnDelete"><span class="ic ic-sm" data-icon="close"></span>Xoá dự án</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- Công việc: tạo / xem / sửa -->
+<div class="modal-backdrop" id="taskModal">
+  <form class="modal modal-wide" id="taskForm">
+    <div class="modal-title-row"><h3 id="tmTitle">Thêm công việc</h3><span id="tmBadge"></span></div>
+    <p class="sub" id="tmSub"></p>
+    <div class="field"><label for="fTitle">Tên công việc *</label><input id="fTitle" required maxlength="120" placeholder="VD: Thiết kế giao diện trang chủ"></div>
+    <div class="field"><label for="fDesc">Mô tả</label><textarea id="fDesc" rows="3" maxlength="1000" placeholder="Chi tiết công việc..."></textarea></div>
+    <div class="field-row">
+      <div class="field"><label for="fAssignee">Người thực hiện</label><select id="fAssignee"></select></div>
+      <div class="field"><label for="fStatus">Trạng thái</label>
+        <select id="fStatus"><option value="todo">To-Do</option><option value="progress">In Progress</option><option value="review">In Review</option><option value="done">Done</option></select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="fPriority">Ưu tiên</label><select id="fPriority"><option value="high">Cao</option><option value="mid">Trung bình</option><option value="low">Thấp</option></select></div>
+      <div class="field"><label for="fDue">Hạn chót</label><input id="fDue" type="date"></div>
+    </div>
+    <p class="hint" id="tmHint"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-danger-ghost" id="tmDelete" hidden>Xoá</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn btn-ghost" data-close>Đóng</button>
+      <button type="submit" class="btn btn-primary" id="tmSave">Lưu</button>
+    </div>
+  </form>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/app.js"></script>
+<script type="module" src="assets/js/project.js"></script>
+</body>
+</html>

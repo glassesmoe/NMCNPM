@@ -1,55 +1,81 @@
-# TaskManager – Giao diện tĩnh (HTML/CSS/JS)
+# TaskManager – Quản lý công việc & tiến độ dự án
 
 Đồ án môn **Nhập môn Công nghệ phần mềm** – Hệ thống quản lý công việc và tiến độ dự án cho nhóm nhỏ.
 
-Bản này là **giao diện tĩnh**, dựng theo phần *IV. Thiết kế giao diện* trong báo cáo. Màu sắc và font chữ lấy cảm hứng từ mẫu landing page E‑Learning (tông tím – hồng gradient, font Poppins).
+Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authentication** (đăng nhập) + **Cloud Firestore** (dữ liệu, phân quyền). Giao diện dựng theo phần *IV. Thiết kế giao diện* trong báo cáo. Màu sắc và font chữ lấy cảm hứng từ mẫu landing page E‑Learning (tông tím – hồng gradient, font Poppins).
 
 ## Các trang
 
-| Trang | File | Vai trò |
+| Trang | File | Nội dung |
 |---|---|---|
-| Trang chủ | `index.html` | Khách vãng lai: xem dự án công khai, hướng dẫn |
+| Trang chủ | `index.html` | Khách vãng lai: giới thiệu, dự án mẫu, hướng dẫn |
 | Đăng nhập / Đăng ký | `login.html` | Email + mật khẩu (Firebase Authentication), quên mật khẩu |
-| Tổng quan hệ thống | `admin.html` | Quản trị viên (ADMIN) |
-| Tổng quan trưởng nhóm | `leader.html` | Trưởng nhóm (LEADER) |
-| Công việc của tôi | `member.html` | Thành viên (MEMBER): bảng Kanban kéo thả, Danh sách, Lịch |
-| Tổng quan (chỉ đọc) | `viewer.html` | Người xem (VIEWER) |
+| Tổng quan | `dashboard.html` | Dự án của tôi (kèm vai trò từng dự án), lời mời, công việc được giao, tạo dự án |
+| Dự án | `project.html?id=…` | Bảng Kanban, danh sách, thành viên, cài đặt – **giao diện thay đổi theo vai trò của bạn trong dự án** |
+| Quản trị | `admin.html` | Thống kê toàn hệ thống, danh sách dự án & người dùng, xuất CSV (chỉ `ADMIN_EMAILS`) |
 
-## Tính năng demo (JavaScript thuần)
+## Phân quyền
 
-- Kéo thả thẻ công việc giữa 4 cột **To‑Do → In Progress → In Review → Done**; số liệu thống kê cập nhật theo.
-- Thêm công việc mới, tìm kiếm, lọc theo độ ưu tiên, sắp xếp; dữ liệu lưu tạm trong `localStorage` (menu người dùng → *Khôi phục dữ liệu mẫu*).
-- Chuyển tab Kanban / Danh sách / Lịch.
-- Trưởng nhóm: tìm, lọc, sắp xếp dự án; bấm vào dự án để xem tiến độ và các giai đoạn.
-- Quản trị viên: phân trang bảng *Dự án gần đây*.
-- Thu gọn sidebar; responsive cho máy tính bảng và điện thoại.
+- **Vai trò hệ thống:** ADMIN (email trong `ADMIN_EMAILS` và trong `firestore.rules`) / USER.
+- **Vai trò trong dự án** (mỗi người một vai trò riêng cho từng dự án – có thể là Thành viên ở dự án này nhưng Trưởng nhóm ở dự án khác):
 
-## Đăng nhập & Đăng ký (Firebase Authentication)
+| Quyền | Trưởng nhóm | Thành viên | Người xem |
+|---|:-:|:-:|:-:|
+| Xem bảng công việc | ✓ | ✓ | ✓ |
+| Tạo công việc | ✓ (giao cho bất kỳ ai) | ✓ (chỉ cho mình) | |
+| Kéo việc To-Do ↔ In Progress ↔ In Review | ✓ | ✓ (việc của mình) | |
+| Duyệt việc sang Done / trả lại | ✓ | | |
+| Sửa, xoá công việc | ✓ | | |
+| Mời thành viên, đổi vai trò, xoá thành viên | ✓ | | |
+| Sửa thông tin, đóng, xoá dự án | ✓ | | |
+| Rời dự án | ✓ (khi còn trưởng nhóm khác) | ✓ | ✓ |
+
+- Người tạo dự án tự động là Trưởng nhóm; dự án luôn có ít nhất 1 Trưởng nhóm.
+- Mời bằng email → người được mời thấy lời mời ở trang Tổng quan → **Chấp nhận / Từ chối**.
+- Quyền được kiểm tra **trên máy chủ** bằng Firestore Security Rules (`firestore.rules`), không chỉ ẩn nút trên giao diện.
+- Dữ liệu cập nhật **thời gian thực** cho mọi thành viên đang mở dự án.
+
+## Cơ sở dữ liệu (Cloud Firestore)
+
+```
+users/{uid}                    name, email, emailLower, createdAt, lastLoginAt
+projects/{projectId}           name, description, startDate, endDate, status (ACTIVE|PAUSED|CLOSED),
+                               createdBy, createdAt,
+                               members { uid: LEADER|MEMBER|VIEWER }, memberIds [uid],
+                               pendingInvites { email: role }
+projects/{projectId}/tasks/{taskId}
+                               title, description, status (todo|progress|review|done),
+                               priority (high|mid|low), due, assigneeUid, createdBy, createdAt, updatedAt, updatedBy
+invitations/{projectId}_{email}
+                               projectId, projectName, email, role, status (PENDING|ACCEPTED|DECLINED),
+                               invitedBy, invitedByName, createdAt, respondedAt
+```
+
+## Đăng nhập & cấu hình Firebase
 
 - Đăng ký bằng **họ tên + email + mật khẩu** (≥ 8 ký tự, có chữ hoa/thường/số), tự gửi email xác minh.
 - Đăng nhập, *Ghi nhớ đăng nhập*, **Quên mật khẩu** (gửi link đặt lại qua email), Đăng xuất.
-- Các trang `admin/leader/member/viewer.html` yêu cầu đăng nhập; chưa đăng nhập sẽ chuyển về `login.html`.
-- Tài khoản mới mặc định là **Thành viên** (`member.html`). Email trong `ADMIN_EMAILS` vào được trang Quản trị.
+- Các trang `dashboard / project / admin.html` yêu cầu đăng nhập; chưa đăng nhập sẽ chuyển về `login.html`.
 
-### Cấu hình (làm 1 lần)
+Dự án Firebase hiện dùng: **nmcnpm-taskmanager**. Nếu muốn dùng project Firebase khác:
 
-1. Vào <https://console.firebase.google.com> → **Create a project**.
-2. **Build → Authentication → Get started → Sign-in method** → bật **Email/Password**.
-3. **Authentication → Settings → Authorized domains → Add domain** → `glassesmoe.github.io`.
-4. **Project settings → Your apps → Web (</>)** → đăng ký app → copy `firebaseConfig`.
-5. Dán vào `assets/js/firebase-config.js` (thêm email quản trị vào `ADMIN_EMAILS` nếu cần), commit & push.
+1. <https://console.firebase.google.com> → **Create a project**.
+2. **Authentication → Sign-in method** → bật **Email/Password**; **Settings → Authorized domains** → thêm `glassesmoe.github.io`.
+3. **Project settings → Your apps → Web (</>)** → copy `firebaseConfig` vào `assets/js/firebase-config.js`.
+4. **Firestore Database → Create database**, rồi tab **Rules** → dán nội dung `firestore.rules` → **Publish**.
+5. Đổi email quản trị ở **cả** `ADMIN_EMAILS` (firebase-config.js) **và** hàm `isAdmin()` trong `firestore.rules`.
 
-> `firebaseConfig` của ứng dụng web là thông tin công khai, được phép đưa lên GitHub. Bảo mật nằm ở cấu hình Authentication và Authorized domains.
+> `firebaseConfig` của ứng dụng web là thông tin công khai, được phép đưa lên GitHub. Bảo mật dữ liệu nằm ở Security Rules.
 
 ## Cấu trúc
 
 ```
 ├── index.html
 ├── login.html
+├── dashboard.html
+├── project.html
+├── firestore.rules
 ├── admin.html
-├── leader.html
-├── member.html
-├── viewer.html
 └── assets/
     ├── css/style.css   # toàn bộ giao diện, biến màu ở :root
     └── js/
@@ -58,7 +84,11 @@ Bản này là **giao diện tĩnh**, dựng theo phần *IV. Thiết kế giao 
         ├── firebase-config.js  # ĐIỀN cấu hình Firebase ở đây
         ├── auth.js             # đăng nhập / đăng ký / quên mật khẩu
         ├── login.js            # logic trang login.html
-        └── guard.js            # chặn trang khi chưa đăng nhập
+        ├── data.js             # đọc/ghi Firestore (dự án, công việc, lời mời)
+        ├── shell.js            # khung sidebar/topbar, chặn trang khi chưa đăng nhập
+        ├── dashboard.js        # trang Tổng quan
+        ├── project.js          # trang Dự án (Kanban theo vai trò)
+        └── admin.js            # trang Quản trị
 ```
 
 ## Chạy thử

@@ -8,8 +8,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /* Chỉ cho phép quay về trang nội bộ cùng thư mục */
 function nextPage(user) {
   const n = params.get("next") || "";
-  if (/^[a-z]+\.html$/.test(n) && n !== "login.html" && n !== "index.html") {
-    if (n === "admin.html" && homeFor(user) !== "admin.html") return "member.html";
+  // chỉ cho phép trang nội bộ, có thể kèm ?id=... (vd: project.html?id=abc)
+  if (/^(dashboard|project|admin)\.html(\?id=[A-Za-z0-9_-]+)?$/.test(n)) {
+    if (n.startsWith("admin.html") && homeFor(user) !== "admin.html") return "dashboard.html";
     return n;
   }
   return homeFor(user);

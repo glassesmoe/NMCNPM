@@ -1,0 +1,151 @@
+/* =========================================================
+   Khung giao diện dùng chung cho các trang sau đăng nhập:
+   kiểm tra đăng nhập, dựng sidebar + topbar, danh sách dự án, lời mời.
+   ========================================================= */
+import { currentUser, isConfigured, isAdmin, displayName, initials, logout } from "./auth.js";
+import { ensureUserDoc, watchMyProjects, watchMyInvites, ROLES } from "./data.js";
+
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const icon = (n, cls) => `<span class="ic ${cls || ""}" data-icon="${n}"></span>`;
+export const paint = (root) => window.TMIcons && window.TMIcons.paint(root);
+export const toast = (m, i) => window.TMToast && window.TMToast(m, i);
+
+const AV = ["c1", "c2", "c3", "c4", "c5"];
+export function avatarCls(key) { let h = 0; for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV[h % AV.length]; }
+export function avatar(u, extra) {
+  const name = (u && (u.name || u.email)) || "?";
+  return `<span class="avatar ${avatarCls((u && u.uid) || name)} ${extra || ""}" title="${esc(name)}">${esc(initials(name))}</span>`;
+}
+export const rolePill = (role) => role && ROLES[role] ? `<span class="pill ${ROLES[role].pill}">${ROLES[role].label}</span>` : "";
+
+const COVERS = ["", "t2", "t3", "t4"];
+const COVER_ICONS = ["folder", "kanban", "layers", "target", "rocket", "briefcase"];
+export function coverFor(id) { let h = 0; for (const c of String(id)) h = (h * 17 + c.charCodeAt(0)) >>> 0; return { cls: COVERS[h % COVERS.length], icon: COVER_ICONS[h % COVER_ICONS.length] }; }
+
+/* Hộp thoại xác nhận dùng chung */
+export function confirmBox(title, message, okText = "Xác nhận", danger = false) {
+  return new Promise((resolve) => {
+    let m = document.getElementById("confirmModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.className = "modal-backdrop"; m.id = "confirmModal";
+      m.innerHTML = `<div class="modal"><h3></h3><p class="sub"></p><div class="modal-actions"><button class="btn btn-ghost" data-no>Huỷ</button><button class="btn" data-yes></button></div></div>`;
+      document.body.appendChild(m);
+    }
+    m.querySelector("h3").textContent = title;
+    m.querySelector(".sub").textContent = message;
+    const yes = m.querySelector("[data-yes]"), no = m.querySelector("[data-no]");
+    yes.textContent = okText; yes.className = "btn " + (danger ? "btn-danger" : "btn-primary");
+    const done = (v) => { m.classList.remove("open"); yes.onclick = no.onclick = m.onclick = null; resolve(v); };
+    yes.onclick = () => done(true); no.onclick = () => done(false);
+    m.onclick = (e) => { if (e.target === m) done(false); };
+    m.classList.add("open");
+  });
+}
+
+/* ---------- Dựng khung ---------- */
+function renderSidebar(active, admin) {
+  return `
+    <div class="sidebar-brand">
+      <a href="dashboard.html" class="logo"><span class="logo-mark">${icon("logo")}</span><span class="logo-name">TaskManager</span><span class="mvp">MVP</span></a>
+    </div>
+    <nav class="nav">
+      <a href="dashboard.html" class="${active === "dashboard" ? "active" : ""}">${icon("home")}<span>Tổng quan</span></a>
+      <a href="dashboard.html#invites">${icon("mail")}<span>Lời mời</span><span class="count" data-invite-count hidden>0</span></a>
+      ${admin ? `<a href="admin.html" class="${active === "admin" ? "active" : ""}">${icon("shield")}<span>Quản trị hệ thống</span></a>` : ""}
+      <div class="nav-label nav-label-row"><span>Dự án của tôi</span><a href="dashboard.html?new=1" class="nav-add" title="Tạo dự án">${icon("plus", "ic-sm")}</a></div>
+      <div class="nav-projects" data-nav-projects><div class="nav-empty">Đang tải...</div></div>
+    </nav>
+    <div class="nav-foot">
+      <a href="index.html">${icon("help")}<span>Trang giới thiệu</span></a>
+      <a href="login.html" data-logout>${icon("logout")}<span>Đăng xuất</span></a>
+    </div>`;
+}
+
+function renderTopbar(user, admin, slot) {
+  const name = displayName(user);
+  return `
+    <button class="icon-btn" data-toggle-sidebar aria-label="Thu gọn menu">${icon("menu")}</button>
+    <div class="topbar-slot">${slot || ""}</div>
+    <div class="spacer"></div>
+    <a class="icon-btn" href="dashboard.html#invites" aria-label="Lời mời">${icon("bell")}<span class="dot-badge" data-invite-dot hidden></span></a>
+    <div class="user-menu">
+      <button class="user-chip" data-dd>
+        <span class="avatar lg ${avatarCls(user.uid)}">${esc(initials(name))}</span>
+        <span class="who"><b>${esc(name)}</b><small>${admin ? "Quản trị viên" : "Người dùng"}</small></span>
+        ${icon("chevron-down", "ic-sm muted")}
+      </button>
+      <div class="dropdown" data-dd-menu>
+        <div class="dd-email">${esc(user.email)}</div>
+        <hr>
+        <a href="dashboard.html">${icon("home", "ic-sm")}Tổng quan</a>
+        ${admin ? `<a href="admin.html">${icon("shield", "ic-sm")}Quản trị hệ thống</a>` : ""}
+        <hr>
+        <a href="login.html" data-logout>${icon("logout", "ic-sm")}Đăng xuất</a>
+      </div>
+    </div>`;
+}
+
+/**
+ * Khởi tạo trang. Trả về { user, admin } khi đã đăng nhập.
+ * opts.active: "dashboard" | "admin" | "project:<id>"
+ * opts.requireAdmin: true → chỉ admin
+ * opts.onProjects(list), opts.onInvites(list): nhận dữ liệu realtime
+ */
+export async function initShell(opts = {}) {
+  const here = location.pathname.split("/").pop() + location.search;
+  const next = encodeURIComponent(here || "dashboard.html");
+  if (!isConfigured) { location.replace("login.html?next=" + next); return new Promise(() => {}); }
+  const user = await currentUser();
+  if (!user) { location.replace("login.html?next=" + next); return new Promise(() => {}); }
+  const admin = isAdmin(user);
+  if (opts.requireAdmin && !admin) { location.replace("dashboard.html"); return new Promise(() => {}); }
+
+  try { await ensureUserDoc(user); } catch (e) { console.warn("users doc", e); }
+
+  const app = document.querySelector(".app");
+  const side = document.getElementById("sidebar");
+  const top = document.getElementById("topbar");
+  side.innerHTML = renderSidebar(opts.active, admin);
+  top.innerHTML = renderTopbar(user, admin, opts.topbarSlot);
+  paint(side); paint(top);
+
+  // Thu gọn / mở sidebar
+  top.querySelector("[data-toggle-sidebar]").addEventListener("click", () => {
+    if (window.matchMedia("(max-width: 900px)").matches) app.classList.toggle("nav-open");
+    else app.classList.toggle("collapsed");
+  });
+  const scrim = document.querySelector(".scrim");
+  if (scrim) scrim.addEventListener("click", () => app.classList.remove("nav-open"));
+
+  // Menu người dùng
+  const dd = top.querySelector("[data-dd-menu]");
+  top.querySelector("[data-dd]").addEventListener("click", (e) => { e.stopPropagation(); dd.classList.toggle("open"); });
+  document.addEventListener("click", () => dd.classList.remove("open"));
+  document.querySelectorAll("[data-logout]").forEach((el) => el.addEventListener("click", (e) => { e.preventDefault(); logout(); }));
+
+  // Danh sách dự án trong sidebar (realtime)
+  const navBox = side.querySelector("[data-nav-projects]");
+  watchMyProjects(user.uid, (list) => {
+    navBox.innerHTML = list.length ? list.map((p) => {
+      const role = p.members[user.uid];
+      const cv = coverFor(p.id);
+      const act = opts.active === "project:" + p.id ? "active" : "";
+      return `<a href="project.html?id=${encodeURIComponent(p.id)}" class="nav-proj ${act}" title="${esc(p.name)}">
+        <span class="np-dot thumb ${cv.cls}">${esc((p.name || "?").trim()[0] || "?").toUpperCase()}</span>
+        <span class="np-name">${esc(p.name)}</span><span class="np-role r-${role}">${role ? ROLES[role].label : ""}</span></a>`;
+    }).join("") : `<div class="nav-empty">Chưa có dự án nào.</div>`;
+    if (opts.onProjects) opts.onProjects(list);
+  }, (err) => { navBox.innerHTML = `<div class="nav-empty">Không tải được dự án.</div>`; console.error(err); if (opts.onError) opts.onError(err); });
+
+  // Lời mời (realtime)
+  watchMyInvites(user.email, (inv) => {
+    const n = inv.length;
+    document.querySelectorAll("[data-invite-count]").forEach((el) => { el.textContent = n; el.hidden = !n; });
+    document.querySelectorAll("[data-invite-dot]").forEach((el) => (el.hidden = !n));
+    if (opts.onInvites) opts.onInvites(inv);
+  }, (err) => console.error("invites", err));
+
+  document.documentElement.classList.remove("auth-pending");
+  return { user, admin };
+}

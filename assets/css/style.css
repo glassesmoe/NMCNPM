@@ -1127,3 +1127,19 @@ a.member:hover { background: var(--bg); }
 .btn-danger-soft:hover { background: #ffe4e6; border-color: #fda4af; }
 .member .btn-danger-soft { white-space: nowrap; }
 .role-banner.rb-closed { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+
+/* Tệp đính kèm */
+button.cm-file { width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+button.cm-file:disabled { opacity: .7; cursor: progress; }
+.cm-doc > .ic:last-child { margin-left: auto; color: var(--muted); }
+.file-badge { flex: none; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 9px; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; letter-spacing: .3px; }
+.fb-word { background: #2b579a; } .fb-excel { background: #217346; } .fb-ppt { background: #d24726; }
+.fb-pdf { background: #e5252a; } .fb-zip { background: #6b7280; } .fb-img { background: #8b3dff; } .fb-txt { background: #475569; }
+.cm-pending { display: flex; flex-wrap: wrap; gap: 8px; }
+.cm-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 8px; border: 1px dashed var(--primary); border-radius: 12px; background: #faf7ff; font-size: 13px; }
+.cm-chip .file-badge { min-width: 28px; height: 28px; font-size: 10px; }
+.cm-chip-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cm-chip small { color: var(--muted); }
+.cm-chip-x { border: 0; background: transparent; cursor: pointer; color: var(--muted); display: grid; place-items: center; padding: 2px; border-radius: 6px; }
+.cm-chip-x:hover { background: #fee2e2; color: #be123c; }
+.cm-file > .file-badge { display: grid; flex-direction: row; height: 34px; align-self: center; }

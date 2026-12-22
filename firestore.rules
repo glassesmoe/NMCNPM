@@ -145,8 +145,32 @@ service cloud.firestore {
             && request.resource.data.text.size() <= 2000
             && request.resource.data.links is list
             && request.resource.data.links.size() <= 5
-            && (request.resource.data.text.size() > 0 || request.resource.data.links.size() > 0);
+            && request.resource.data.get('files', []) is list
+            && request.resource.data.get('files', []).size() <= 3
+            && (request.resource.data.text.size() > 0 || request.resource.data.links.size() > 0
+              || request.resource.data.get('files', []).size() > 0);
           allow delete: if active() && (resource.data.authorUid == uid() || roleOf(pid) == 'LEADER' || isAdmin());
+        }
+      }
+
+      // ---------- Tệp đính kèm (lưu trong Firestore, chia nhỏ ≤ 512 KB mỗi phần) ----------
+      match /files/{fid} {
+        allow read: if active() && (roleOf(pid) != '' || isAdmin());
+        allow create: if active() && notClosed(pid)
+          && roleOf(pid) in ['LEADER', 'MEMBER']
+          && request.resource.data.uploaderUid == uid()
+          && request.resource.data.name is string && request.resource.data.name.size() <= 200
+          && request.resource.data.size is int && request.resource.data.size <= 5242880
+          && request.resource.data.chunks is int && request.resource.data.chunks <= 12;
+        allow delete: if active() && (resource.data.uploaderUid == uid() || roleOf(pid) == 'LEADER' || isAdmin());
+
+        match /chunks/{cid} {
+          allow read: if active() && (roleOf(pid) != '' || isAdmin());
+          allow create: if active() && notClosed(pid)
+            && roleOf(pid) in ['LEADER', 'MEMBER']
+            && request.resource.data.uploaderUid == uid()
+            && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
+          allow delete: if active() && (resource.data.uploaderUid == uid() || roleOf(pid) == 'LEADER' || isAdmin());
         }
       }
 

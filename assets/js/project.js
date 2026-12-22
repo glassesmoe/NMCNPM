@@ -8,8 +8,8 @@ import {
   inviteMember, cancelInvite, findUserByEmail, changeRole, removeMember, leaveProject, updateProjectInfo, deleteProject,
   watchComments, addComment, deleteComment, notify, watchActivity, logActivity,
   buildPublicSnapshot, savePublicSnapshot, deletePublicSnapshot,
-  ROLES, STATUS, PRIORITY, PROJECT_STATUS, isOverdue, fmtDate, todayISO, dbError
-} from "./data.js";
+  ROLES, STATUS, PRIORITY, PROJECT_STATUS, isOverdue, fmtDate, todayISO, dbError,
+  uploadFile, downloadFile, FILE_MAX_BYTES, FILE_MAX_PER_COMMENT, FILE_EXTS } from "./data.js";
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -304,6 +304,7 @@ function openTask(t, presetStatus) {
     $("#cmReadonly").hidden = canWrite || !myRole;
     $("#cmReadonly").textContent = isClosed() ? "Dự án đã đóng – không thể bình luận." : "Người xem chỉ đọc được bình luận.";
     $("#cmText").value = ""; $("#cmLinkUrl").value = ""; $("#cmLinkName").value = ""; $("#cmLinkRow").hidden = true;
+    pendingFiles = []; renderPending();
     $("#cmList").innerHTML = `<div class="cm-empty">Đang tải bình luận...</div>`;
     unsubComments = watchComments(PID, t.id, renderComments, (e) => { $("#cmList").innerHTML = `<div class="cm-empty">${esc(dbError(e))}</div>`; });
   }
@@ -322,18 +323,56 @@ function renderComments(list) {
     const mine = c.authorUid === ME.uid;
     const canDel = mine || isLeader();
     const links = (c.links || []).map((l) => `<a class="cm-file" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${icon("link", "ic-sm")}<span><b>${esc(l.name || linkHost(l.url) || "Tài liệu")}</b><small>${esc(linkHost(l.url))}</small></span></a>`).join("");
+    const files = (c.files || []).map((f, i) => `<button type="button" class="cm-file cm-doc" data-dl="${c.id}:${i}" title="Tải xuống ${esc(f.name)}">${fileBadge(f.name)}<span><b>${esc(f.name)}</b><small>${fmtSize(f.size)} · Nhấn để tải xuống</small></span>${icon("download", "ic-sm")}</button>`).join("");
     return `<div class="cm ${mine ? "mine" : ""}">${avatar({ uid: c.authorUid, name: c.authorName })}
       <div class="cm-bubble"><div class="cm-meta"><b>${esc(c.authorName)}</b> ${rolePill(project.members[c.authorUid])}<small>${timeAgo(c.createdAt)}</small>
       ${canDel ? `<button type="button" class="cm-del" data-del="${c.id}" title="Xoá">${icon("trash", "ic-xs")}</button>` : ""}</div>
-      ${c.text ? `<p>${esc(c.text).replace(/\n/g, "<br>")}</p>` : ""}${links}</div></div>`;
-  }).join("") || `<div class="cm-empty">Chưa có bình luận. Hãy trao đổi hoặc đính kèm tài liệu cho công việc này.</div>`;
+      ${c.text ? `<p>${esc(c.text).replace(/\n/g, "<br>")}</p>` : ""}${links}${files}</div></div>`;
+  }).join("") || `<div class="cm-empty">Chưa có bình luận. Hãy trao đổi hoặc đính kèm tài liệu (Word, Excel, PDF...) cho công việc này.</div>`;
   paint($("#cmList"));
   $$("#cmList [data-del]").forEach((b) => b.addEventListener("click", async () => {
     if (!(await confirmBox("Xoá bình luận?", "Bình luận sẽ bị xoá vĩnh viễn.", "Xoá", true))) return;
-    try { await deleteComment(PID, editing.id, b.dataset.del); } catch (e) { toast(dbError(e), "alert"); }
+    const c = list.find((x) => x.id === b.dataset.del);
+    try { await deleteComment(PID, editing.id, b.dataset.del, (c && c.files) || []); } catch (e) { toast(dbError(e), "alert"); }
+  }));
+  $$("#cmList [data-dl]").forEach((b) => b.addEventListener("click", async () => {
+    const [cid, i] = b.dataset.dl.split(":"); const c = list.find((x) => x.id === cid); const f = c && c.files[+i];
+    if (!f) return;
+    const small = $("small", b), old = small.textContent; b.disabled = true; small.textContent = "Đang tải xuống...";
+    try { await downloadFile(PID, f); } catch (e) { toast(e.message && !e.code ? e.message : dbError(e), "alert"); }
+    finally { b.disabled = false; small.textContent = old; }
   }));
   const box = $("#cmList"); box.scrollTop = box.scrollHeight;
 }
+
+/* ---------- Đính kèm tệp ---------- */
+let pendingFiles = [];
+const extOf = (n) => (String(n).split(".").pop() || "").toLowerCase();
+function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace(".0", "") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; }
+function fileBadge(name) {
+  const e = extOf(name);
+  const [t, c] = ["doc", "docx"].includes(e) ? ["W", "fb-word"] : ["xls", "xlsx", "csv"].includes(e) ? ["X", "fb-excel"] : ["ppt", "pptx"].includes(e) ? ["P", "fb-ppt"]
+    : e === "pdf" ? ["PDF", "fb-pdf"] : ["zip", "rar"].includes(e) ? ["ZIP", "fb-zip"] : ["png", "jpg", "jpeg", "gif"].includes(e) ? ["IMG", "fb-img"] : ["TXT", "fb-txt"];
+  return `<span class="file-badge ${c}">${t}</span>`;
+}
+function renderPending() {
+  const box = $("#cmPending");
+  box.hidden = !pendingFiles.length;
+  box.innerHTML = pendingFiles.map((f, i) => `<span class="cm-chip">${fileBadge(f.name)}<span class="cm-chip-name">${esc(f.name)}</span><small>${fmtSize(f.size)}</small><button type="button" class="cm-chip-x" data-unpick="${i}" title="Bỏ tệp">${icon("close", "ic-xs")}</button></span>`).join("");
+  paint(box);
+  $$("#cmPending [data-unpick]").forEach((b) => b.addEventListener("click", () => { pendingFiles.splice(+b.dataset.unpick, 1); renderPending(); }));
+}
+$("#cmFileBtn").addEventListener("click", () => $("#cmFileInput").click());
+$("#cmFileInput").addEventListener("change", (e) => {
+  for (const f of [...e.target.files]) {
+    if (!FILE_EXTS.includes(extOf(f.name))) { toast(`“${f.name}”: định dạng chưa hỗ trợ. Chỉ nhận Word, Excel, PowerPoint, PDF, TXT, CSV, ZIP/RAR và ảnh.`, "alert"); continue; }
+    if (f.size > FILE_MAX_BYTES) { toast(`“${f.name}” lớn hơn 5 MB. Hãy nén lại hoặc dùng “Đính kèm link”.`, "alert"); continue; }
+    if (pendingFiles.length >= FILE_MAX_PER_COMMENT) { toast(`Mỗi bình luận đính kèm tối đa ${FILE_MAX_PER_COMMENT} tệp.`, "alert"); break; }
+    pendingFiles.push(f);
+  }
+  e.target.value = "";
+  renderPending();
+});
 
 $("#cmAttach").addEventListener("click", () => { $("#cmLinkRow").hidden = !$("#cmLinkRow").hidden; if (!$("#cmLinkRow").hidden) $("#cmLinkUrl").focus(); });
 ["#cmLinkUrl", "#cmLinkName"].forEach((s) => $(s).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendComment(); } }));
@@ -349,18 +388,28 @@ async function sendComment() {
     if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(url)) return toast("Link không hợp lệ – cần bắt đầu bằng http:// hoặc https://", "alert");
     links.push({ url, name: name.slice(0, 80) });
   }
-  if (!text && !links.length) return $("#cmText").focus();
-  const btn = $("#cmSend"); btn.disabled = true;
+  if (!text && !links.length && !pendingFiles.length) return $("#cmText").focus();
+  const btn = $("#cmSend"), label = btn.innerHTML; btn.disabled = true; $("#cmFileBtn").disabled = true;
+  const t = editing;
   try {
-    await addComment(PID, editing.id, ME, text, links);
+    const files = [];
+    for (let k = 0; k < pendingFiles.length; k++) {
+      const f = pendingFiles[k];
+      files.push(await uploadFile(PID, t.id, ME, f, (done, total) => {
+        btn.textContent = `Đang tải lên ${pendingFiles.length > 1 ? `${k + 1}/${pendingFiles.length} · ` : ""}${Math.round((done / total) * 100)}%`;
+      }));
+    }
+    btn.textContent = "Đang gửi...";
+    await addComment(PID, t.id, ME, text, links, files);
     $("#cmText").value = ""; $("#cmLinkUrl").value = ""; $("#cmLinkName").value = ""; $("#cmLinkRow").hidden = true;
-    const t = editing;
+    pendingFiles = []; renderPending();
+    const what = files.length ? `${files.length} tệp` : "tài liệu";
     notify(ME, [t.assigneeUid, t.createdBy, ...leaderIds()], {
       projectId: PID, taskId: t.id, type: "comment",
-      text: links.length && !text ? `đã đính kèm tài liệu vào “${t.title}”` : `đã bình luận trong “${t.title}”: ${text.slice(0, 60)}${text.length > 60 ? "…" : ""}`
+      text: (links.length || files.length) && !text ? `đã đính kèm ${what} vào “${t.title}”` : `đã bình luận trong “${t.title}”: ${text.slice(0, 60)}${text.length > 60 ? "…" : ""}`
     });
   } catch (e) { toast(dbError(e), "alert"); }
-  finally { btn.disabled = false; }
+  finally { btn.disabled = false; btn.innerHTML = label; $("#cmFileBtn").disabled = false; }
 }
 
 $("#fDue").addEventListener("change", () => showDueError(dueError($("#fDue").value)));

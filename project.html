@@ -282,7 +282,10 @@
           <input id="cmLinkUrl" type="url" placeholder="Dán link tài liệu (Google Drive, OneDrive, GitHub...)">
           <input id="cmLinkName" placeholder="Tên tài liệu (tuỳ chọn)">
         </div>
+        <div class="cm-pending" id="cmPending" hidden></div>
+        <input type="file" id="cmFileInput" multiple hidden accept=".doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.pdf,.txt,.zip,.rar,.png,.jpg,.jpeg,.gif">
         <div class="cm-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="cmFileBtn" title="Word, Excel, PowerPoint, PDF, ảnh, ZIP – tối đa 5 MB/tệp, 3 tệp/bình luận"><span class="ic ic-sm" data-icon="paperclip"></span>Đính kèm tệp</button>
           <button type="button" class="btn btn-ghost btn-sm" id="cmAttach"><span class="ic ic-sm" data-icon="link"></span>Đính kèm link</button>
           <span style="flex:1"></span>
           <button type="button" class="btn btn-primary btn-sm" id="cmSend"><span class="ic ic-sm" data-icon="send"></span>Gửi</button>

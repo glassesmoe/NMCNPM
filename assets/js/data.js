@@ -108,6 +108,10 @@ export async function deleteProject(pid) {
     refs.push(t.ref);
   }
   (await getDocs(collection(db, "projects", pid, "activity"))).docs.forEach((a) => refs.push(a.ref));
+  for (const f of (await getDocs(collection(db, "projects", pid, "files"))).docs) {
+    (await getDocs(collection(db, "projects", pid, "files", f.id, "chunks"))).docs.forEach((c) => refs.push(c.ref));
+    refs.push(f.ref);
+  }
   // Firestore giới hạn 500 thao tác / batch
   for (let i = 0; i < refs.length; i += 450) {
     const b = writeBatch(db);
@@ -202,6 +206,8 @@ export const createTask = (pid, user, data) => addDoc(collection(db, "projects",
 export const updateTask = (pid, tid, user, patch) =>
   updateDoc(doc(db, "projects", pid, "tasks", tid), { ...patch, updatedAt: serverTimestamp(), updatedBy: user.uid });
 export async function deleteTask(pid, tid) {
+  const fs = await getDocs(query(collection(db, "projects", pid, "files"), where("taskId", "==", tid)));
+  await deleteFiles(pid, fs.docs.map((d) => d.id));
   const cs = await getDocs(collection(db, "projects", pid, "tasks", tid, "comments"));
   const b = writeBatch(db);
   cs.docs.forEach((c) => b.delete(c.ref));
@@ -214,10 +220,70 @@ export function watchComments(pid, tid, cb, onErr) {
   return onSnapshot(collection(db, "projects", pid, "tasks", tid, "comments"),
     (s) => cb(snapList(s).sort((a, b) => tsMillis(a.createdAt) - tsMillis(b.createdAt))), onErr);
 }
-export const addComment = (pid, tid, user, text, links) => addDoc(collection(db, "projects", pid, "tasks", tid, "comments"), {
-  text: (text || "").trim(), links: links || [], authorUid: user.uid, authorName: displayName(user), createdAt: serverTimestamp()
+export const addComment = (pid, tid, user, text, links, files) => addDoc(collection(db, "projects", pid, "tasks", tid, "comments"), {
+  text: (text || "").trim(), links: links || [], files: files || [], authorUid: user.uid, authorName: displayName(user), createdAt: serverTimestamp()
 });
-export const deleteComment = (pid, tid, cid) => deleteDoc(doc(db, "projects", pid, "tasks", tid, "comments", cid));
+export async function deleteComment(pid, tid, cid, files = []) {
+  await deleteFiles(pid, files.map((f) => f.id));
+  await deleteDoc(doc(db, "projects", pid, "tasks", tid, "comments", cid));
+}
+
+/* ---------- Tệp đính kèm (lưu trong Firestore) ----------
+   Gói Spark không dùng được Cloud Storage, nên tệp được mã hoá base64 và chia thành
+   nhiều phần ≤ 512 KB: projects/{pid}/files/{fileId} (thông tin) + .../chunks/{0000..} (dữ liệu). */
+export const FILE_MAX_BYTES = 5 * 1024 * 1024;   // 5 MB mỗi tệp
+export const FILE_MAX_PER_COMMENT = 3;
+export const FILE_EXTS = ["doc", "docx", "xls", "xlsx", "csv", "ppt", "pptx", "pdf", "txt", "zip", "rar", "png", "jpg", "jpeg", "gif"];
+const CHUNK_CHARS = 699052;                        // 512 KB nhị phân → 699 052 ký tự base64 (chia hết cho 4)
+
+function readBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1] || "");
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+/** Tải một tệp lên; onProgress(sốPhầnĐãGhi, tổngSốPhần). Trả về {id, name, size, type}. */
+export async function uploadFile(pid, tid, user, file, onProgress) {
+  const b64 = await readBase64(file);
+  const parts = [];
+  for (let i = 0; i < b64.length; i += CHUNK_CHARS) parts.push(b64.slice(i, i + CHUNK_CHARS));
+  if (!parts.length) parts.push("");
+  const fref = doc(collection(db, "projects", pid, "files"));
+  for (let i = 0; i < parts.length; i++) {
+    await setDoc(doc(db, "projects", pid, "files", fref.id, "chunks", String(i).padStart(4, "0")), { i, data: parts[i], uploaderUid: user.uid });
+    if (onProgress) onProgress(i + 1, parts.length);
+  }
+  const meta = { name: file.name.slice(0, 200), size: file.size, type: file.type || "", chunks: parts.length };
+  await setDoc(fref, { ...meta, taskId: tid, uploaderUid: user.uid, uploaderName: displayName(user), createdAt: serverTimestamp() });
+  return { id: fref.id, name: meta.name, size: meta.size, type: meta.type };
+}
+
+/** Ghép các phần và tải tệp về máy. */
+export async function downloadFile(pid, f) {
+  const snap = await getDocs(collection(db, "projects", pid, "files", f.id, "chunks"));
+  if (!snap.docs.length) throw new Error("Tệp không còn tồn tại.");
+  const parts = snap.docs.map((d) => d.data()).sort((a, b) => a.i - b.i).map((c) => {
+    const bin = atob(c.data || ""); const arr = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+    return arr;
+  });
+  const url = URL.createObjectURL(new Blob(parts, { type: f.type || "application/octet-stream" }));
+  const a = document.createElement("a"); a.href = url; a.download = f.name || "tai-lieu"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+export async function deleteFiles(pid, ids) {
+  for (const id of ids || []) {
+    const cs = await getDocs(collection(db, "projects", pid, "files", id, "chunks"));
+    const b = writeBatch(db);
+    cs.docs.forEach((c) => b.delete(c.ref));
+    b.delete(doc(db, "projects", pid, "files", id));
+    await b.commit();
+  }
+}
 
 /* ---------- Thông báo ---------- */
 export function watchNotifications(uid, cb, onErr) {

@@ -327,16 +327,7 @@
   /* =========================================================
      Trang Khách – tìm dự án công khai
      ========================================================= */
-  function initGuest() {
-    const s = $("#pubSearch");
-    if (!s) return;
-    s.addEventListener("input", () => {
-      const v = s.value.toLowerCase();
-      let n = 0;
-      $$(".pub").forEach((c) => { const ok = c.textContent.toLowerCase().includes(v); c.style.display = ok ? "" : "none"; n += ok; });
-      $("#pubEmpty").style.display = n ? "none" : "block";
-    });
-  }
+  function initGuest() { /* Tìm kiếm dự án công khai: xem assets/js/public-list.js */ }
 
   document.addEventListener("DOMContentLoaded", () => {
     initShell();

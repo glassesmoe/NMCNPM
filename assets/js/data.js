@@ -289,6 +289,19 @@ export async function removeCommentFiles(pid, tid, comment, fileIds) {
   await deleteFiles(pid, [...drop]);
 }
 
+/** Tất cả tệp của dự án (realtime) – dùng cho tab Tài liệu. */
+export const watchFiles = (pid, cb, onErr) => onSnapshot(collection(db, "projects", pid, "files"),
+  (s) => cb(snapList(s).sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt))), onErr);
+/** Đọc bình luận của nhiều công việc (tìm kiếm toàn dự án). */
+export async function listProjectComments(pid, taskIds) {
+  const out = [];
+  for (let i = 0; i < taskIds.length; i += 8) {
+    const parts = await Promise.all(taskIds.slice(i, i + 8).map((tid) => getDocs(collection(db, "projects", pid, "tasks", tid, "comments"))
+      .then((s) => snapList(s).map((c) => ({ ...c, taskId: tid })))));
+    parts.forEach((p) => out.push(...p));
+  }
+  return out.sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+}
 export async function deleteFiles(pid, ids) {
   for (const id of ids || []) {
     const cs = await getDocs(collection(db, "projects", pid, "files", id, "chunks"));

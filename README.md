@@ -41,6 +41,13 @@ Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authenticat
 
 ## Tính năng chính
 
+- **Tìm kiếm & bộ lọc** (không phân biệt dấu: gõ "du an" vẫn ra "Dự án", nhiều từ khoá, tô sáng chỗ khớp – `assets/js/search.js`):
+  - Trang chủ: tìm dự án công khai theo tên, mô tả, trưởng nhóm, tên công việc; lọc trạng thái, tiến độ; sắp xếp mới cập nhật / tiến độ / số thành viên / tên.
+  - Tổng quan: tìm dự án của tôi (cả theo tên công việc bên trong); lọc vai trò, trạng thái, quá hạn, đang công khai; sắp xếp theo hạn chót, tiến độ, tên.
+  - Dự án: lọc công việc theo từ khoá, người thực hiện, ưu tiên, trạng thái, hạn chót (quá hạn / 7 ngày tới / không hạn), giai đoạn; nhật ký hoạt động tìm theo nội dung và người thực hiện.
+  - Tab **Tài liệu**: mọi tệp đính kèm của dự án, lọc theo loại tệp, người đăng, công việc, sắp xếp theo ngày / tên / dung lượng, tải xuống ngay; chế độ "Bình luận & link" tìm trong toàn bộ bình luận của dự án và mở đúng công việc chứa kết quả.
+  - Trong mỗi công việc: tìm trong bình luận, tên tệp, link; lọc Có tệp / Có link / Của tôi.
+  - Quản trị: tìm & lọc người dùng (có cảnh cáo), dự án (công khai, bị ẩn), báo cáo vi phạm (theo tiêu chuẩn, loại), nhật ký hệ thống (theo thao tác).
 - **Bình luận & tài liệu** trong mỗi công việc: trao đổi, đính kèm link tài liệu (Google Drive, OneDrive, GitHub…).
 - **Thông báo** (chuông góc trên): được giao việc, việc được duyệt / bị trả lại, có việc chờ duyệt, bình luận mới, thành viên mới tham gia, đổi vai trò, lời mời.
 - **Báo cáo** (Trưởng nhóm): biểu đồ trạng thái, ưu tiên, tiến độ từng giai đoạn, hiệu suất từng thành viên, việc quá hạn / sắp đến hạn; xuất CSV, in báo cáo.

@@ -56,6 +56,7 @@
           <button class="tab active" data-tab="tKanban">Kanban</button>
           <button class="tab" data-tab="tList">Danh sách</button>
           <button class="tab" data-tab="tCal">Lịch</button>
+          <button class="tab" data-tab="tFiles">Tài liệu <span class="tab-count" id="fileCount">0</span></button>
           <button class="tab" data-tab="tMembers">Thành viên <span class="tab-count" id="memCount">0</span></button>
           <button class="tab" data-tab="tReport" id="tabReport" hidden>Báo cáo</button>
           <button class="tab" data-tab="tActivity">Hoạt động</button>
@@ -72,8 +73,18 @@
             <option value="all">Ưu tiên: Tất cả</option>
             <option value="high">Cao</option><option value="mid">Trung bình</option><option value="low">Thấp</option>
           </select>
+          <select id="tStatusF" class="select" aria-label="Trạng thái">
+            <option value="all">Trạng thái: Tất cả</option>
+            <option value="todo">To-Do</option><option value="progress">In Progress</option><option value="review">In Review</option><option value="done">Done</option>
+          </select>
+          <select id="tDueF" class="select" aria-label="Hạn chót">
+            <option value="all">Hạn chót: Tất cả</option><option value="late">Quá hạn</option><option value="soon">Trong 7 ngày tới</option><option value="none">Không có hạn</option>
+          </select>
+          <select id="tPhaseF" class="select" aria-label="Giai đoạn" hidden></select>
         </div>
       </div>
+
+      <div class="filter-info" id="tInfo" hidden></div>
 
       <!-- Kanban -->
       <section class="tab-panel active" id="tKanban">
@@ -184,9 +195,29 @@
       </section>
 
       <!-- Hoạt động -->
+      <!-- Tài liệu: mọi tệp & bình luận của dự án -->
+      <section class="tab-panel" id="tFiles">
+        <div class="card">
+          <div class="card-head">
+            <div class="chips" id="docMode"><button class="chip active" data-m="files">Tệp đính kèm <b id="docFilesN">0</b></button><button class="chip" data-m="comments">Bình luận & link <b id="docCmN">…</b></button></div>
+            <div class="toolbar">
+              <label class="search" style="width:240px"><span class="ic ic-sm" data-icon="search"></span><input id="docQ" type="search" placeholder="Tìm tên tệp, nội dung bình luận, link..."></label>
+              <select id="docKind" class="select" aria-label="Loại tệp"></select>
+              <select id="docWho" class="select" aria-label="Người đăng"></select>
+              <select id="docTask" class="select" aria-label="Công việc"></select>
+              <select id="docSort" class="select" aria-label="Sắp xếp"><option value="new">Mới nhất</option><option value="old">Cũ nhất</option><option value="name">Tên A → Z</option><option value="size">Dung lượng lớn nhất</option></select>
+            </div>
+          </div>
+          <div class="filter-info" id="docInfo" hidden></div>
+          <div id="docList" class="doc-list"><div class="empty">Đang tải...</div></div>
+        </div>
+      </section>
+
       <section class="tab-panel" id="tActivity">
         <div class="card">
-          <div class="card-head"><h2>Nhật ký hoạt động</h2><span class="muted" id="actNum"></span></div>
+          <div class="card-head"><h2>Nhật ký hoạt động</h2>
+            <div class="toolbar"><label class="search" style="width:220px"><span class="ic ic-sm" data-icon="search"></span><input id="actQ" type="search" placeholder="Tìm trong nhật ký..."></label>
+            <select id="actWho" class="select" aria-label="Người thực hiện"></select><span class="muted" id="actNum"></span></div></div>
           <ul class="activity" id="actList"></ul>
         </div>
       </section>
@@ -278,6 +309,11 @@
       <div class="cm-head">
         <h3 class="h3s"><span class="ic ic-sm" data-icon="message"></span> Bình luận & tài liệu <span class="tab-count" id="cmCount">0</span></h3>
         <button type="button" class="btn btn-ghost btn-sm" id="cmSelectBtn" hidden><span class="ic ic-sm" data-icon="check-square"></span>Chọn tệp để xoá</button>
+      </div>
+      <div class="cm-filter" id="cmFilter" hidden>
+        <label class="search"><span class="ic ic-sm" data-icon="search"></span><input id="cmQ" type="search" placeholder="Tìm trong bình luận, tên tệp, link..."></label>
+        <div class="chips"><button type="button" class="chip active" data-cf="all">Tất cả</button><button type="button" class="chip" data-cf="files">Có tệp</button><button type="button" class="chip" data-cf="links">Có link</button><button type="button" class="chip" data-cf="mine">Của tôi</button></div>
+        <small class="muted" id="cmFound"></small>
       </div>
       <div class="cm-selbar" id="cmSelBar" hidden>
         <span id="cmSelCount">Chưa chọn tệp nào</span>

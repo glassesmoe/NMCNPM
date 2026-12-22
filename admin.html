@@ -86,6 +86,9 @@
               <button class="chip" data-f="done">Đã xử lý <b id="fDone">0</b></button>
               <button class="chip" data-f="scan">Quét nội dung</button>
             </div>
+            <label class="search" style="width:220px;height:38px"><span class="ic ic-sm" data-icon="search"></span><input id="modQ" type="search" placeholder="Tìm người, dự án, nội dung..."></label>
+            <select class="select" id="modRuleF"><option value="all">Tiêu chuẩn: Tất cả</option></select>
+            <select class="select" id="modTypeF"><option value="all">Loại: Tất cả</option><option value="comment">Bình luận</option><option value="project">Dự án</option><option value="user">Tài khoản</option></select>
             <a class="btn btn-ghost btn-sm" href="terms.html" target="_blank" rel="noopener"><span class="ic ic-sm" data-icon="book"></span>Điều khoản</a>
           </div>
         </div>
@@ -100,7 +103,7 @@
           <h2>Người dùng <span class="muted" id="uNum"></span></h2>
           <div class="toolbar">
             <label class="search" style="width:240px;height:38px"><span class="ic ic-sm" data-icon="search"></span><input id="uSearch" type="search" placeholder="Tìm theo tên, email..."></label>
-            <select class="select" id="uStatus"><option value="all">Trạng thái: Tất cả</option><option value="active">Đang hoạt động</option><option value="banned">Bị khoá</option></select>
+            <select class="select" id="uStatus"><option value="all">Trạng thái: Tất cả</option><option value="active">Đang hoạt động</option><option value="banned">Bị khoá</option><option value="warned">Có cảnh cáo</option></select>
           </div>
         </div>
         <div style="overflow-x:auto"><table class="table">
@@ -115,7 +118,8 @@
       <div class="card">
         <div class="card-head">
           <h2>Tất cả dự án <span class="muted" id="pNum"></span></h2>
-          <label class="search" style="width:240px;height:38px"><span class="ic ic-sm" data-icon="search"></span><input id="pSearch" type="search" placeholder="Tìm dự án..."></label>
+          <div class="toolbar"><label class="search" style="width:240px;height:38px"><span class="ic ic-sm" data-icon="search"></span><input id="pSearch" type="search" placeholder="Tìm tên, mô tả, trưởng nhóm..."></label>
+          <select class="select" id="pStatus"><option value="all">Trạng thái: Tất cả</option><option value="ACTIVE">Đang thực hiện</option><option value="PAUSED">Tạm dừng</option><option value="CLOSED">Đã đóng</option><option value="public">Đang công khai</option><option value="hidden">Bị ẩn (vi phạm)</option></select></div>
         </div>
         <div style="overflow-x:auto"><table class="table">
           <thead><tr><th>Tên dự án</th><th>Trưởng nhóm</th><th>Thành viên</th><th>Tiến độ</th><th>Hạn chót</th><th>Trạng thái</th><th></th></tr></thead>
@@ -147,7 +151,10 @@
     <!-- Nhật ký hệ thống -->
     <section class="tab-panel" id="aLogTab">
       <div class="card">
-        <div class="card-head"><h2>Nhật ký hệ thống</h2><span class="muted" id="logNum"></span></div>
+        <div class="card-head"><h2>Nhật ký hệ thống</h2>
+          <div class="toolbar"><label class="search" style="width:240px;height:38px"><span class="ic ic-sm" data-icon="search"></span><input id="logQ" type="search" placeholder="Tìm email, thao tác..."></label>
+          <select class="select" id="logAct"><option value="all">Thao tác: Tất cả</option><option value="ban">Khoá tài khoản</option><option value="unban">Mở khoá</option><option value="moderation">Kiểm duyệt</option><option value="appeal">Khiếu nại</option><option value="delete-project">Xoá dự án</option><option value="announcement">Thông báo</option><option value="export">Xuất báo cáo</option></select>
+          <span class="muted" id="logNum"></span></div></div>
         <ul class="activity" id="logList"></ul>
       </div>
     </section>

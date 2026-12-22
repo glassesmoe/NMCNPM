@@ -36,9 +36,9 @@
     <!-- Điều hướng trái -->
     <nav class="guest-nav">
       <a href="#" class="active"><span class="ic" data-icon="home"></span>Trang chủ</a>
-      <a href="#"><span class="ic" data-icon="folder"></span>Dự án công khai</a>
+      <a href="#public"><span class="ic" data-icon="folder"></span>Dự án công khai</a>
       <a href="#"><span class="ic" data-icon="compass"></span>Hướng dẫn</a>
-      <a href="#"><span class="ic" data-icon="search"></span>Tìm kiếm</a>
+      <a href="#public" data-focus-search><span class="ic" data-icon="search"></span>Tìm kiếm</a>
       <a href="#"><span class="ic" data-icon="info"></span>Giới thiệu</a>
       <div class="bottom">
         <a href="terms.html"><span class="ic" data-icon="book"></span>Điều khoản & Tiêu chuẩn</a>
@@ -80,6 +80,19 @@
             <p>Khám phá các dự án công khai để xem tiến độ và thông tin.</p>
           </div>
           <a href="#public" class="link" id="pubAll" hidden>Xem tất cả <span class="ic ic-sm" data-icon="chevron-right"></span></a>
+        </div>
+        <div class="toolbar pub-tools">
+          <label class="search"><span class="ic ic-sm" data-icon="search"></span><input id="pubQ" type="search" placeholder="Tìm theo tên dự án, mô tả, trưởng nhóm, công việc..."></label>
+          <select id="pubStatus" class="select" aria-label="Trạng thái">
+            <option value="all">Trạng thái: Tất cả</option><option value="ACTIVE">Đang thực hiện</option><option value="PAUSED">Tạm dừng</option><option value="CLOSED">Đã đóng</option>
+          </select>
+          <select id="pubProg" class="select" aria-label="Tiến độ">
+            <option value="all">Tiến độ: Tất cả</option><option value="0">Chưa bắt đầu (0%)</option><option value="mid">Đang làm (1–99%)</option><option value="100">Hoàn thành (100%)</option>
+          </select>
+          <select id="pubSort" class="select" aria-label="Sắp xếp">
+            <option value="new">Mới cập nhật</option><option value="progress">Tiến độ cao nhất</option><option value="members">Nhiều thành viên nhất</option><option value="name">Tên A → Z</option>
+          </select>
+          <span class="muted small-text" id="pubCount"></span>
         </div>
         <div class="pub-grid" id="pubGrid">
           <div class="pub-empty empty">Đang tải dự án công khai...</div>

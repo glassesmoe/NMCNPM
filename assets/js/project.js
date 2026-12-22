@@ -9,7 +9,8 @@ import {
   watchComments, addComment, deleteComment, removeCommentFiles, notify, watchActivity, logActivity,
   buildPublicSnapshot, savePublicSnapshot, deletePublicSnapshot,
   ROLES, STATUS, PRIORITY, PROJECT_STATUS, isOverdue, fmtDate, todayISO, dbError,
-  uploadFile, downloadFile, FILE_MAX_BYTES, FILE_MAX_PER_COMMENT, FILE_EXTS } from "./data.js";
+  uploadFile, downloadFile, FILE_MAX_BYTES, FILE_MAX_PER_COMMENT, FILE_EXTS, watchFiles, listProjectComments } from "./data.js";
+import { matches, highlight, fileKind, FILE_KINDS } from "./search.js";
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -103,13 +104,39 @@ async function renderHeader() {
 /* =========================================================
    Công việc: Kanban + Danh sách
    ========================================================= */
+const addDaysISO = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const tq = () => $("#tSearch").value.trim();
 function filtered() {
-  const text = $("#tSearch").value.trim().toLowerCase();
-  const who = $("#tWho").value, pr = $("#tPrio").value;
+  const text = tq();
+  const who = $("#tWho").value, pr = $("#tPrio").value, st = $("#tStatusF").value, du = $("#tDueF").value, ph = $("#tPhaseF").value;
+  const today = todayISO(), week = addDaysISO(7);
   return tasks.filter((t) =>
     (pr === "all" || t.priority === pr) &&
-    (who === "all" || (who === "mine" ? t.assigneeUid === ME.uid : !t.assigneeUid)) &&
-    ((t.title || "") + " " + (t.description || "")).toLowerCase().includes(text));
+    (st === "all" || t.status === st) &&
+    (ph === "all" || (ph === "none" ? !t.phaseId : t.phaseId === ph)) &&
+    (du === "all" || (du === "late" ? isOverdue(t) : du === "none" ? !t.due : (t.due && t.status !== "done" && t.due >= today && t.due <= week))) &&
+    (who === "all" || (who === "mine" ? t.assigneeUid === ME.uid : who === "none" ? !t.assigneeUid : t.assigneeUid === who)) &&
+    matches(text, t.title, t.description, t.assigneeUid ? uname(t.assigneeUid) : "", phaseName(t.phaseId)));
+}
+/* Bộ lọc giai đoạn, người thực hiện được dựng theo dữ liệu dự án */
+function syncTaskFilters() {
+  const ph = $("#tPhaseF"), cur = ph.value || "all";
+  ph.hidden = !phases().length;
+  ph.innerHTML = `<option value="all">Giai đoạn: Tất cả</option>` + phases().map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("") + `<option value="none">Chưa thuộc giai đoạn</option>`;
+  ph.value = [...ph.options].some((o) => o.value === cur) ? cur : "all";
+  const who = $("#tWho"), w = who.value || "all";
+  who.innerHTML = `<option value="all">Tất cả công việc</option><option value="mine">Việc của tôi</option><option value="none">Chưa giao</option>` +
+    project.memberIds.filter((u) => u !== ME.uid && project.members[u] !== "VIEWER").map((u) => `<option value="${u}">Giao cho: ${esc(uname(u))}</option>`).join("");
+  who.value = [...who.options].some((o) => o.value === w) ? w : "all";
+}
+function renderTaskInfo() {
+  const n = filtered().length, on = tq() || ["#tWho", "#tPrio", "#tStatusF", "#tDueF", "#tPhaseF"].some((s) => $(s).value && $(s).value !== "all");
+  const box = $("#tInfo");
+  box.hidden = !on;
+  box.innerHTML = on ? `${icon("filter", "ic-sm")}Đang lọc: <b>${n}</b>/${tasks.length} công việc <button class="link" id="tClear">Xoá bộ lọc</button>` : "";
+  paint(box);
+  const c = $("#tClear");
+  if (c) c.onclick = () => { $("#tSearch").value = ""; ["#tWho", "#tPrio", "#tStatusF", "#tDueF", "#tPhaseF"].forEach((s) => ($(s).value = "all")); renderTasks(); };
 }
 const phaseName = (id) => (phases().find((p) => p.id === id) || {}).name || "";
 
@@ -122,7 +149,7 @@ function taskCard(t) {
   const review = isLeader() && !isClosed() && t.status === "review"
     ? `<div class="review-actions"><button class="btn btn-sm btn-ghost" data-back="${t.id}">Trả lại</button><button class="btn btn-sm btn-primary" data-approve="${t.id}">${icon("check", "ic-sm")}Duyệt</button></div>` : "";
   return `<article class="task ${pr.cls} ${canDrag(t) ? "" : "readonly"} ${mine ? "is-mine" : ""}" ${canDrag(t) ? 'draggable="true"' : ""} data-id="${t.id}">
-    <div class="task-top"><h4>${esc(t.title)}</h4>${mine ? `<span class="mine-tag">Của tôi</span>` : ""}</div>
+    <div class="task-top"><h4>${highlight(t.title, tq())}</h4>${mine ? `<span class="mine-tag">Của tôi</span>` : ""}</div>
     ${ph ? `<span class="phase-tag">${icon("flag", "ic-xs")}${esc(ph)}</span>` : ""}
     ${t.description ? `<p class="desc">${esc(t.description.length > 90 ? t.description.slice(0, 90) + "…" : t.description)}</p>` : ""}
     <div class="row ${late ? "overdue" : ""}">${icon("calendar", "ic-sm")}<span>${t.due ? "Hạn chót: " + fmtDate(t.due) : "Không có hạn"}${late ? " · Quá hạn" : ""}</span></div>
@@ -147,7 +174,7 @@ function renderList() {
   $("#listBody").innerHTML = filtered().map((t) => {
     const s = STATUS[t.status], pr = PRIORITY[t.priority] || PRIORITY.mid;
     const u = t.assigneeUid ? users[t.assigneeUid] : null;
-    return `<tr data-id="${t.id}" class="clickable"><td><span class="task-title">${esc(t.title)}</span>${phaseName(t.phaseId) ? `<br><small class="muted">${esc(phaseName(t.phaseId))}</small>` : ""}</td>
+    return `<tr data-id="${t.id}" class="clickable"><td><span class="task-title">${highlight(t.title, tq())}</span>${phaseName(t.phaseId) ? `<br><small class="muted">${esc(phaseName(t.phaseId))}</small>` : ""}</td>
       <td>${u ? `<span class="person">${avatar(u)}${esc(u.name)}</span>` : `<span class="muted">Chưa giao</span>`}</td>
       <td><span class="pill ${s.pill}">${s.label}</span></td><td><span class="pill ${pr.pill}">${pr.label}</span></td>
       <td class="${isOverdue(t) ? "late" : ""}">${t.due ? fmtDate(t.due) : "—"}</td></tr>`;
@@ -168,7 +195,7 @@ function renderStats() {
   $("#sDone").textContent = `${done}/${total} việc hoàn thành`;
 }
 
-const renderTasks = () => { renderBoard(); renderList(); renderStats(); renderCalendar(); renderReport(); syncPublic(); };
+const renderTasks = () => { if (project) syncTaskFilters(); renderBoard(); renderList(); renderStats(); renderCalendar(); renderReport(); syncPublic(); renderTaskInfo(); renderDocs(); };
 
 /* ---------- Đồng bộ bản công khai (khi dự án bật công khai) ---------- */
 let pubTimer = 0, lastPub = "";
@@ -261,6 +288,7 @@ function dueError(due) {
 }
 function showDueError(msg) { $("#fDueErr").textContent = msg; $("#fDueErr").hidden = !msg; $("#fDue").classList.toggle("invalid", !!msg); }
 
+let presetCmQuery = "";
 function openTask(t, presetStatus) {
   if (!t && t !== null && presetStatus === undefined) return;
   editing = t || null;
@@ -306,6 +334,7 @@ function openTask(t, presetStatus) {
     $("#cmText").value = ""; $("#cmLinkUrl").value = ""; $("#cmLinkName").value = ""; $("#cmLinkRow").hidden = true;
     pendingFiles = []; renderPending();
     selecting = false; selected.clear(); $("#cmSelBar").hidden = true; $("#cmSelectBtn").hidden = true;
+    $("#cmQ").value = presetCmQuery; presetCmQuery = ""; cmFilter = "all"; $$("#cmFilter [data-cf]").forEach((x) => x.classList.toggle("active", x.dataset.cf === "all"));
     $("#cmList").innerHTML = `<div class="cm-empty">Đang tải bình luận...</div>`;
     unsubComments = watchComments(PID, t.id, renderComments, (e) => { $("#cmList").innerHTML = `<div class="cm-empty">${esc(dbError(e))}</div>`; });
   }
@@ -344,30 +373,46 @@ function commentTarget(c) {
   return { type: "comment", projectId: PID, projectName: project.name, taskId: editing.id, taskTitle: editing.title, commentId: c.id,
     targetUid: c.authorUid, targetName: c.authorName, excerpt: ex, files: (c.files || []).map((f) => f.name) };
 }
-function renderComments(list) {
-  lastComments = list;
+let cmFilter = "all";
+const cmQ = () => $("#cmQ").value.trim();
+function cmVisible(c) {
+  if (cmFilter === "files" && !(c.files || []).length) return false;
+  if (cmFilter === "links" && !(c.links || []).length) return false;
+  if (cmFilter === "mine" && c.authorUid !== ME.uid) return false;
+  return matches(cmQ(), c.text, c.authorName, (c.links || []).map((l) => `${l.name || ""} ${l.url}`), (c.files || []).map((f) => f.name));
+}
+$("#cmQ").addEventListener("input", () => renderComments(lastComments));
+$$("#cmFilter [data-cf]").forEach((b) => b.addEventListener("click", () => {
+  cmFilter = b.dataset.cf; $$("#cmFilter [data-cf]").forEach((x) => x.classList.toggle("active", x === b)); renderComments(lastComments);
+}));
+function renderComments(all) {
+  lastComments = all;
+  const q = cmQ(), filtering = q || cmFilter !== "all";
+  const list = all.filter(cmVisible);
+  $("#cmFilter").hidden = all.length < 3 && !filtering;
+  $("#cmFound").textContent = filtering ? `${list.length}/${all.length} bình luận` : "";
   // Bỏ các lựa chọn không còn tồn tại
   const valid = new Set(deletableFiles().map((x) => x.key));
   [...selected].forEach((k) => { if (!valid.has(k)) selected.delete(k); });
   if (selecting && !valid.size) { selecting = false; $("#cmSelBar").hidden = true; }
   $("#cmSelectBtn").hidden = selecting || !valid.size;
-  $("#cmCount").textContent = list.length;
+  $("#cmCount").textContent = all.length;
   $("#cmList").innerHTML = list.map((c) => {
     const mine = c.authorUid === ME.uid;
     const canDel = canDelComment(c);
-    const links = (c.links || []).map((l) => `<a class="cm-file" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${icon("link", "ic-sm")}<span><b>${esc(l.name || linkHost(l.url) || "Tài liệu")}</b><small>${esc(linkHost(l.url))}</small></span></a>`).join("");
+    const links = (c.links || []).map((l) => `<a class="cm-file" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${icon("link", "ic-sm")}<span><b>${highlight(l.name || linkHost(l.url) || "Tài liệu", q)}</b><small>${highlight(linkHost(l.url), q)}</small></span></a>`).join("");
     const files = (c.files || []).map((f) => {
       const key = `${c.id}|${f.id}`;
       const pick = selecting && canDel ? `<label class="cm-pick" title="Chọn tệp này"><input type="checkbox" data-pick="${esc(key)}" ${selected.has(key) ? "checked" : ""}></label>` : "";
       const del = canDel && !selecting ? `<button type="button" class="cm-file-del" data-delfile="${esc(key)}" title="Xoá tệp ${esc(f.name)}">${icon("trash", "ic-sm")}</button>` : "";
-      return `<div class="cm-file-row ${selected.has(key) ? "picked" : ""}">${pick}<button type="button" class="cm-file cm-doc" data-dl="${esc(key)}" title="Tải xuống ${esc(f.name)}">${fileBadge(f.name)}<span><b>${esc(f.name)}</b><small>${fmtSize(f.size)} · Nhấn để tải xuống</small></span>${icon("download", "ic-sm")}</button>${del}</div>`;
+      return `<div class="cm-file-row ${selected.has(key) ? "picked" : ""}">${pick}<button type="button" class="cm-file cm-doc" data-dl="${esc(key)}" title="Tải xuống ${esc(f.name)}">${fileBadge(f.name)}<span><b>${highlight(f.name, q)}</b><small>${fmtSize(f.size)} · Nhấn để tải xuống</small></span>${icon("download", "ic-sm")}</button>${del}</div>`;
     }).join("");
     return `<div class="cm ${mine ? "mine" : ""}">${avatar({ uid: c.authorUid, name: c.authorName })}
       <div class="cm-bubble"><div class="cm-meta"><b>${esc(c.authorName)}</b> ${rolePill(project.members[c.authorUid])}<small>${timeAgo(c.createdAt)}</small>
       ${!mine && !ADMIN && !selecting ? `<button type="button" class="cm-del cm-flag" data-flag="${c.id}" title="Báo cáo vi phạm">${icon("flag", "ic-xs")}</button>` : ""}
       ${canDel && !selecting ? `<button type="button" class="cm-del" data-del="${c.id}" title="Xoá bình luận">${icon("trash", "ic-xs")}</button>` : ""}</div>
-      ${c.text ? `<p>${esc(c.text).replace(/\n/g, "<br>")}</p>` : ""}${links}${files}</div></div>`;
-  }).join("") || `<div class="cm-empty">Chưa có bình luận. Hãy trao đổi hoặc đính kèm tài liệu (Word, Excel, PDF...) cho công việc này.</div>`;
+      ${c.text ? `<p>${highlight(c.text, q).replace(/\n/g, "<br>")}</p>` : ""}${links}${files}</div></div>`;
+  }).join("") || (filtering ? `<div class="cm-empty">Không có bình luận phù hợp với bộ lọc.</div>` : `<div class="cm-empty">Chưa có bình luận. Hãy trao đổi hoặc đính kèm tài liệu (Word, Excel, PDF...) cho công việc này.</div>`);
   paint($("#cmList"));
   const find = (key) => { const [cid, fid] = key.split("|"); const c = list.find((x) => x.id === cid); return { c, f: c && (c.files || []).find((y) => y.id === fid) }; };
   $$("#cmList [data-del]").forEach((b) => b.addEventListener("click", async () => {
@@ -401,7 +446,7 @@ function renderComments(list) {
     finally { b.disabled = false; small.textContent = old; }
   }));
   if (selecting) updateSelBar();
-  const box = $("#cmList"); if (!selecting) box.scrollTop = box.scrollHeight;
+  const box = $("#cmList"); if (!selecting && !filtering) box.scrollTop = box.scrollHeight; else if (filtering) box.scrollTop = 0;
 }
 
 $("#cmSelectBtn").addEventListener("click", () => setSelecting(true));
@@ -553,7 +598,7 @@ $("#btnInvite").addEventListener("click", () => {
   document.querySelector('.tab[data-tab="tMembers"]').click();
   setTimeout(() => $("#iEmail").focus(), 50);
 });
-["#tSearch", "#tWho", "#tPrio"].forEach((s) => $(s).addEventListener(s === "#tSearch" ? "input" : "change", renderTasks));
+["#tSearch", "#tWho", "#tPrio", "#tStatusF", "#tDueF", "#tPhaseF"].forEach((s) => $(s).addEventListener(s === "#tSearch" ? "input" : "change", renderTasks));
 
 /* =========================================================
    Lịch
@@ -661,12 +706,96 @@ $("#btnPrint").addEventListener("click", () => { document.body.classList.add("pr
    ========================================================= */
 const ACT_ICON = { create: "plus-circle", move: "kanban", approve: "check-circle", return: "undo", assign: "user-plus", edit: "settings", delete: "trash", invite: "mail", join: "users", role: "shield", remove: "user-x", leave: "logout", project: "folder" };
 function renderActivity() {
-  $("#actNum").textContent = activity.length ? `${activity.length} hoạt động` : "";
-  $("#actList").innerHTML = activity.slice(0, 100).map((a) => `<li><span class="act-ic">${icon(ACT_ICON[a.type] || "activity", "ic-sm")}</span>
-    <div class="txt"><b>${esc(a.actorName)}</b> ${esc(a.text)}</div><time>${timeAgo(a.createdAt)}</time></li>`).join("")
-    || `<li class="empty" style="border:none">Chưa có hoạt động nào.</li>`;
+  const q = $("#actQ").value.trim(), sel = $("#actWho"), w = sel.value || "all";
+  const actors = [...new Map(activity.map((a) => [a.actorUid, a.actorName])).entries()];
+  sel.innerHTML = `<option value="all">Mọi người</option>` + actors.map(([u, n]) => `<option value="${esc(u)}">${esc(n)}</option>`).join("");
+  sel.value = actors.some(([u]) => u === w) ? w : "all";
+  const list = activity.filter((a) => (sel.value === "all" || a.actorUid === sel.value) && matches(q, a.actorName, a.text));
+  $("#actNum").textContent = activity.length ? (q || sel.value !== "all" ? `${list.length}/${activity.length} hoạt động` : `${activity.length} hoạt động`) : "";
+  $("#actList").innerHTML = list.slice(0, 200).map((a) => `<li><span class="act-ic">${icon(ACT_ICON[a.type] || "activity", "ic-sm")}</span>
+    <div class="txt"><b>${highlight(a.actorName, q)}</b> ${highlight(a.text, q)}</div><time>${timeAgo(a.createdAt)}</time></li>`).join("")
+    || `<li class="empty" style="border:none">${activity.length ? "Không có hoạt động phù hợp." : "Chưa có hoạt động nào."}</li>`;
   paint($("#actList"));
 }
+
+$("#actQ").addEventListener("input", renderActivity);
+$("#actWho").addEventListener("change", renderActivity);
+
+/* =========================================================
+   Tài liệu: tìm mọi tệp & bình luận trong dự án
+   ========================================================= */
+let projFiles = [], projComments = null, docMode = "files", loadingCm = false;
+const docQ = () => $("#docQ").value.trim();
+function fillSelect(sel, opts, label) {
+  const cur = sel.value || "all";
+  sel.innerHTML = `<option value="all">${label}</option>` + opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+  sel.value = opts.some(([v]) => v === cur) ? cur : "all";
+}
+async function loadProjectComments() {
+  if (loadingCm) return;
+  loadingCm = true; renderDocs();
+  try { projComments = await listProjectComments(PID, tasks.map((t) => t.id)); }
+  catch (e) { toast(dbError(e), "alert"); projComments = []; }
+  finally { loadingCm = false; renderDocs(); }
+}
+function renderDocs() {
+  if (!project || !$("#docList")) return;
+  const q = docQ(), kind = $("#docKind").value || "all", who = $("#docWho").value || "all", tk = $("#docTask").value || "all", sort = $("#docSort").value;
+  const taskOf = (id) => tasks.find((t) => t.id === id);
+  $("#fileCount").textContent = projFiles.length;
+  $("#docFilesN").textContent = projFiles.length;
+  $("#docCmN").textContent = projComments ? projComments.length : "…";
+  $$("#docMode .chip").forEach((c) => c.classList.toggle("active", c.dataset.m === docMode));
+  $("#docKind").hidden = docMode !== "files";
+  if (docMode === "files") fillSelect($("#docKind"), Object.entries(FILE_KINDS).filter(([k]) => projFiles.some((f) => fileKind(f.name) === k)), "Loại tệp: Tất cả");
+  const src = docMode === "files" ? projFiles : (projComments || []);
+  fillSelect($("#docWho"), [...new Map(src.map((x) => docMode === "files" ? [x.uploaderUid, x.uploaderName] : [x.authorUid, x.authorName])).entries()], "Người đăng: Tất cả");
+  fillSelect($("#docTask"), [...new Set(src.map((x) => x.taskId))].map((id) => [id, (taskOf(id) || {}).title || "(công việc đã xoá)"]), "Công việc: Tất cả");
+  const box = $("#docList");
+  let list, html;
+  if (docMode === "files") {
+    list = projFiles.filter((f) => (kind === "all" || fileKind(f.name) === kind) && (who === "all" || f.uploaderUid === who) && (tk === "all" || f.taskId === tk) &&
+      matches(q, f.name, f.uploaderName, (taskOf(f.taskId) || {}).title));
+    if (sort === "old") list = list.slice().reverse();
+    if (sort === "name") list = list.slice().sort((a, b) => a.name.localeCompare(b.name, "vi"));
+    if (sort === "size") list = list.slice().sort((a, b) => b.size - a.size);
+    html = list.map((f) => { const t = taskOf(f.taskId); return `<div class="doc-row">${fileBadge(f.name)}
+      <div class="doc-main"><b>${highlight(f.name, q)}</b><small>${fmtSize(f.size)} · ${highlight(f.uploaderName || "", q)} · ${timeAgo(f.createdAt)}</small></div>
+      ${t ? `<button class="link doc-task" data-open-task="${esc(t.id)}" data-q="${esc(f.name)}">${icon("check-square", "ic-xs")}${highlight(t.title, q)}</button>` : `<span class="muted small-text">Công việc đã xoá</span>`}
+      <button class="btn btn-sm btn-ghost" data-dlf="${esc(f.id)}">${icon("download", "ic-sm")}Tải xuống</button></div>`; }).join("");
+  } else if (!projComments) {
+    html = `<div class="empty-state small">${icon("message", "ic-lg")}<b>Tìm trong bình luận của ${tasks.length} công việc</b><p>Tải toàn bộ bình luận và link của dự án để tìm kiếm.</p>
+      <button class="btn btn-primary btn-sm" id="docLoadCm" ${loadingCm ? "disabled" : ""}>${loadingCm ? "Đang tải..." : "Tải bình luận"}</button></div>`;
+    list = [];
+  } else {
+    list = projComments.filter((c) => (who === "all" || c.authorUid === who) && (tk === "all" || c.taskId === tk) &&
+      matches(q, c.text, c.authorName, (c.links || []).map((l) => `${l.name || ""} ${l.url}`), (c.files || []).map((f) => f.name), (taskOf(c.taskId) || {}).title));
+    if (sort === "old") list = list.slice().reverse();
+    html = `<div class="doc-refresh"><small class="muted">Đã tải ${projComments.length} bình luận${list.length > 300 ? " · hiển thị 300 kết quả đầu" : ""}</small><button class="link" id="docReload">${icon("undo", "ic-xs")}Tải lại</button></div>`;
+    html += list.slice(0, 300).map((c) => { const t = taskOf(c.taskId);
+      const links = (c.links || []).map((l) => `<a class="link small-text" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${icon("link", "ic-xs")}${highlight(l.name || linkHost(l.url), q)}</a>`).join(" ");
+      const fs = (c.files || []).map((f) => `<span class="pill pill-gray no-dot">${icon("paperclip", "ic-xs")}${highlight(f.name, q)}</span>`).join(" ");
+      return `<div class="doc-row cm-row">${avatar({ uid: c.authorUid, name: c.authorName })}
+        <div class="doc-main"><small><b>${highlight(c.authorName, q)}</b> · ${timeAgo(c.createdAt)}</small>${c.text ? `<p>${highlight(c.text.length > 300 ? c.text.slice(0, 300) + "…" : c.text, q)}</p>` : ""}${links || fs ? `<div class="doc-att">${links} ${fs}</div>` : ""}</div>
+        ${t ? `<button class="link doc-task" data-open-task="${esc(t.id)}" data-q="${esc(q)}">${icon("check-square", "ic-xs")}${highlight(t.title, q)}</button>` : ""}</div>`; }).join("");
+  }
+  const filtering = q || [kind, who, tk].some((v) => v !== "all");
+  $("#docInfo").hidden = !filtering || (docMode === "comments" && !projComments);
+  $("#docInfo").innerHTML = `${icon("filter", "ic-sm")}Tìm thấy <b>${list.length}</b> ${docMode === "files" ? "tệp" : "bình luận"} <button class="link" id="docClear">Xoá bộ lọc</button>`;
+  box.innerHTML = html || `<div class="empty">${filtering ? "Không có kết quả phù hợp." : docMode === "files" ? "Dự án chưa có tệp đính kèm nào. Đính kèm tệp trong bình luận của công việc." : "Dự án chưa có bình luận nào."}</div>`;
+  paint(box); paint($("#docInfo"));
+  const clr = $("#docClear"); if (clr) clr.onclick = () => { $("#docQ").value = ""; ["#docKind", "#docWho", "#docTask"].forEach((s) => ($(s).value = "all")); renderDocs(); };
+  const lc = $("#docLoadCm"); if (lc) lc.onclick = loadProjectComments;
+  const rl = $("#docReload"); if (rl) rl.onclick = loadProjectComments;
+  $$("#docList [data-open-task]").forEach((b) => b.onclick = () => { const t = taskOf(b.dataset.openTask); if (t) { presetCmQuery = b.dataset.q || ""; openTask(t); } });
+  $$("#docList [data-dlf]").forEach((b) => b.onclick = async () => {
+    const f = projFiles.find((x) => x.id === b.dataset.dlf); if (!f) return;
+    b.disabled = true;
+    try { await downloadFile(PID, f); } catch (e) { toast(e.message && !e.code ? e.message : dbError(e), "alert"); } finally { b.disabled = false; }
+  });
+}
+["#docQ", "#docKind", "#docWho", "#docTask", "#docSort"].forEach((s) => $(s).addEventListener(s === "#docQ" ? "input" : "change", renderDocs));
+$$("#docMode .chip").forEach((c) => c.addEventListener("click", () => { docMode = c.dataset.m; ["#docWho", "#docTask"].forEach((s) => ($(s).value = "all")); renderDocs(); }));
 
 /* =========================================================
    Thành viên
@@ -892,6 +1021,7 @@ $("#phaseForm").addEventListener("submit", async (e) => {
         if (tid && !openedFromLink) { openedFromLink = true; const t = tasks.find((x) => x.id === tid); if (t) openTask(t); }
       }, (e) => toast(dbError(e), "alert"));
       unsubAct = watchActivity(PID, (list) => { activity = list; renderActivity(); }, (e) => console.warn("activity", e));
+      watchFiles(PID, (list) => { projFiles = list; renderDocs(); }, (e) => console.warn("files", e));
     } else renderTasks();
   }, (err) => {
     if (err.code === "permission-denied") showState("lock", "Bạn không có quyền xem dự án này", "Chỉ thành viên của dự án mới xem được. Hãy nhờ trưởng nhóm gửi lời mời.");
@@ -901,5 +1031,7 @@ $("#phaseForm").addEventListener("submit", async (e) => {
 
 /* Ô tìm kiếm / bộ lọc chỉ áp dụng cho các tab công việc */
 $$(".tabs .tab").forEach((tab) => tab.addEventListener("click", () => {
-  $(".tabs-row .toolbar").style.visibility = ["tKanban", "tList", "tCal"].includes(tab.dataset.tab) ? "visible" : "hidden";
+  const taskTab = ["tKanban", "tList", "tCal"].includes(tab.dataset.tab);
+  $(".tabs-row .toolbar").style.display = taskTab ? "" : "none";
+  $("#tInfo").classList.toggle("off", !taskTab);
 }));

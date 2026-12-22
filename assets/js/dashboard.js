@@ -5,6 +5,7 @@ import {
   watchTasks, createProject, respondInvite, getUsers, notify, logActivity, ROLES, STATUS, PRIORITY, PROJECT_STATUS,
   isOverdue, fmtDate, todayISO, tsMillis, dbError
 } from "./data.js";
+import { matches, highlight } from "./search.js";
 
 const $ = (s) => document.querySelector(s);
 let ME = null;
@@ -53,12 +54,22 @@ function renderProjects() {
     box.innerHTML = `<div class="empty-state">${icon("folder-plus", "ic-lg")}<b>Chưa có dự án nào</b><p>Tạo dự án mới để bắt đầu – bạn sẽ là trưởng nhóm.</p><button class="btn btn-primary btn-sm" data-open="projectModal">${icon("plus", "ic-sm")}Tạo dự án</button></div>`;
     paint(box); return;
   }
-  const text = $("#projSearch").value.trim().toLowerCase();
-  const role = $("#projRole").value;
+  const text = $("#projSearch").value.trim();
+  const role = $("#projRole").value, st = $("#projStatus").value, sort = $("#projSort").value;
+  const late = (p) => p.endDate && p.endDate < todayISO() && p.status !== "CLOSED";
   let list = projects.filter((p) => (role === "all" || p.members[ME.uid] === role) &&
-    ((p.name || "") + " " + (p.description || "")).toLowerCase().includes(text));
-  if ($("#projSort").value === "progress") list = list.slice().sort((a, b) => progressOf(b.id) - progressOf(a.id));
-  if ($("#projSort").value === "name") list = list.slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
+    (st === "all" || (st === "late" ? late(p) : st === "public" ? p.isPublic : (p.status || "ACTIVE") === st)) &&
+    matches(text, p.name, p.description, (p.phases || []).map((x) => x.name), (tasksBy[p.id] || []).map((t) => t.title)));
+  if (sort === "progress") list = list.slice().sort((a, b) => progressOf(b.id) - progressOf(a.id));
+  if (sort === "name") list = list.slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
+  if (sort === "due") list = list.slice().sort((a, b) => ((a.status === "CLOSED") - (b.status === "CLOSED")) || (a.endDate || "9999").localeCompare(b.endDate || "9999"));
+  const filtering = text || role !== "all" || st !== "all";
+  const info = $("#projInfo");
+  info.hidden = !filtering;
+  info.innerHTML = filtering ? `Tìm thấy <b>${list.length}</b>/${projects.length} dự án <button class="link" id="projClear">Xoá bộ lọc</button>` : "";
+  const clr = $("#projClear");
+  if (clr) clr.onclick = () => { $("#projSearch").value = ""; $("#projRole").value = "all"; $("#projStatus").value = "all"; renderProjects(); };
+  const taskHit = (p) => text ? (tasksBy[p.id] || []).filter((t) => matches(text, t.title)).slice(0, 3) : [];
 
   box.innerHTML = list.map((p) => {
     const cv = coverFor(p.id);
@@ -68,8 +79,9 @@ function renderProjects() {
     return `<a class="proj" href="project.html?id=${encodeURIComponent(p.id)}">
       <span class="cover thumb ${cv.cls}">${icon(cv.icon, "ic-lg")}</span>
       <div>
-        <h3>${esc(p.name)} ${rolePill(p.members[ME.uid])}</h3>
-        <p>${esc(p.description || "Chưa có mô tả.")}</p>
+        <h3>${highlight(p.name, text)} ${rolePill(p.members[ME.uid])}${p.isPublic ? ' <span class="pill pill-green no-dot">Công khai</span>' : ""}</h3>
+        <p>${p.description ? highlight(p.description, text) : "Chưa có mô tả."}</p>
+        ${taskHit(p).length ? `<div class="hit-row">${icon("check-square", "ic-xs")}${taskHit(p).map((t) => highlight(t.title, text)).join(" · ")}</div>` : ""}
         <div class="meta-row">${icon("users", "ic-xs")}${p.memberIds.length} thành viên · ${icon("check-square", "ic-xs")}${n} công việc</div>
       </div>
       <div class="meta">
@@ -78,7 +90,7 @@ function renderProjects() {
         <div class="meta-row">${icon("calendar", "ic-xs")}${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}</div>
       </div>
     </a>`;
-  }).join("") || `<div class="empty">Không có dự án phù hợp.</div>`;
+  }).join("") || `<div class="empty">Không có dự án phù hợp với bộ lọc.</div>`;
   paint(box);
 }
 
@@ -194,7 +206,7 @@ $("#projectForm").addEventListener("submit", async (e) => {
   }
 });
 
-["#projSearch", "#projRole", "#projSort"].forEach((s) => $(s).addEventListener(s === "#projSearch" ? "input" : "change", renderProjects));
+["#projSearch", "#projRole", "#projStatus", "#projSort"].forEach((s) => $(s).addEventListener(s === "#projSearch" ? "input" : "change", renderProjects));
 
 /* ---------- Khởi động ---------- */
 (async () => {

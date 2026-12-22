@@ -11,6 +11,7 @@ import {
   watchReports, closeReports, submitReport, issueWarning, watchAllWarnings, decideAppeal,
   adminHideProject, adminUnhideProject, getCommentDoc, deleteComment, scanAllComments
 } from "./data.js";
+import { matches, highlight } from "./search.js";
 import { RULES, RULE, ruleLabel, suggestAction, BAN_OPTIONS, checkText, describeHits } from "./moderation.js";
 
 const $ = (s) => document.querySelector(s);
@@ -69,8 +70,8 @@ function renderOverview() {
 /* ---------- Người dùng ---------- */
 function renderUsers() {
   const q = $("#uSearch").value.trim().toLowerCase(), st = $("#uStatus").value;
-  const list = users.filter((u) => ((u.name || "") + " " + (u.email || "")).toLowerCase().includes(q) &&
-    (st === "all" || (st === "banned" ? isBannedNow(u) : !isBannedNow(u))))
+  const list = users.filter((u) => matches(q, u.name, u.email) &&
+    (st === "all" || (st === "banned" ? isBannedNow(u) : st === "warned" ? (u.strikes || 0) > 0 : !isBannedNow(u))))
     .sort((a, b) => (isBannedNow(b) ? 1 : 0) - (isBannedNow(a) ? 1 : 0) || (b.strikes || 0) - (a.strikes || 0) || tsMillis(b.createdAt) - tsMillis(a.createdAt));
   $("#uNum").textContent = `(${list.length}/${users.length})`;
   $("#uList").innerHTML = list.map((u) => {
@@ -132,7 +133,9 @@ $("#banForm").addEventListener("submit", async (e) => {
 function renderProjects() {
   const um = userMap();
   const q = $("#pSearch").value.trim().toLowerCase();
-  const list = projects.filter((p) => (p.name || "").toLowerCase().includes(q));
+  const um0 = userMap(), ps = $("#pStatus").value;
+  const list = projects.filter((p) => matches(q, p.name, p.description, leadersOf(p, um0)) &&
+    (ps === "all" || (ps === "public" ? p.isPublic : ps === "hidden" ? p.hiddenByAdmin : (p.status || "ACTIVE") === ps)));
   $("#pNum").textContent = `(${list.length})`;
   $("#pList").innerHTML = list.map((p) => {
     const st = PROJECT_STATUS[p.status] || PROJECT_STATUS.ACTIVE, cv = coverFor(p.id), v = pct(p.id);
@@ -208,10 +211,14 @@ function ownerLine(uid) {
 
 function renderMod() {
   if (!ME) return;
-  const gs = groups();
+  const mq = $("#modQ").value.trim(), mr = $("#modRuleF").value, mt = $("#modTypeF").value;
+  const gHit = (g) => (mt === "all" || g.type === mt) && (mr === "all" || g.items.some((r) => r.rule === mr || r.decidedRule === mr)) &&
+    matches(mq, g.t.projectName, g.t.taskTitle, g.t.targetName, g.t.excerpt, g.t.files || [], g.items.map((r) => [r.detail, r.reporterName, r.note]), (userById(ownerOf(g)) || {}).email);
+  const gs = groups().filter(gHit);
   const open = gs.filter((g) => g.open.length).sort((a, b) => b.sev - a.sev || b.open.length - a.open.length || b.latest - a.latest);
   const done = gs.filter((g) => !g.open.length).sort((a, b) => b.latest - a.latest);
-  const appeals = warnings.filter((w) => w.appealStatus === "PENDING");
+  const appeals = warnings.filter((w) => w.appealStatus === "PENDING" && (mr === "all" || w.rule === mr) &&
+    matches(mq, w.appeal, w.excerpt, (userById(w.uid) || {}).name, (userById(w.uid) || {}).email));
   $("#fOpen").textContent = open.length; $("#fAppeal").textContent = appeals.length; $("#fDone").textContent = done.length;
   const badge = open.length + appeals.length;
   $("#modCount").textContent = badge; $("#modCount").hidden = !badge;
@@ -249,7 +256,7 @@ function renderMod() {
     const openKeys = new Set(open.map((g) => g.key));
     box.innerHTML = `<div class="scan-head"><div><b>Quét nội dung đã chia sẻ</b><p class="muted small-text">Dùng bộ lọc tiêu chuẩn cộng đồng để rà soát toàn bộ bình luận, link, tên tệp, tên & mô tả dự án, tên công việc, giai đoạn và tên người dùng.</p></div>
       <button class="btn btn-primary btn-sm" id="btnScan" ${scanning ? "disabled" : ""}>${icon("search", "ic-sm")}${scanning ? "Đang quét..." : scanHits ? "Quét lại" : "Bắt đầu quét"}</button></div>` +
-      (scanHits ? (scanHits.length ? scanHits.map((h, i) => `<div class="mod-card sev-${h.level === "block" ? 3 : 1}">${targetHtml(h.target, h.target.type)}
+      (scanHits ? (scanHits.length ? scanHits.map((h, i) => (mt !== "all" && h.target.type !== mt) || (mr !== "all" && h.code !== mr) || !matches(mq, h.target.projectName, h.target.targetName, h.target.excerpt, h.target.taskTitle) ? "" : `<div class="mod-card sev-${h.level === "block" ? 3 : 1}">${targetHtml(h.target, h.target.type)}
         <div class="mod-side"><span class="pill ${h.level === "block" ? "pill-red" : "pill-amber"} no-dot">${h.level === "block" ? "Vi phạm rõ ràng" : "Cần xem xét"}</span>
         <small>${esc(h.why)}</small>${ownerLine(h.target.targetUid)}
         ${openKeys.has(keyOf(h.target)) ? `<small class="muted">Đã có báo cáo đang chờ xử lý</small>` : `<button class="btn btn-sm btn-primary" data-scan="${i}">${icon("octagon", "ic-sm")}Xử lý</button>`}</div></div>`).join("")
@@ -262,6 +269,9 @@ function renderMod() {
   $$("[data-appeal-of]").forEach((b) => b.onclick = () => openAppeal(warnings.find((w) => w.uid + "/" + w.id === b.dataset.appealOf)));
 }
 $$("#modFilter .chip").forEach((c) => c.addEventListener("click", () => { modFilter = c.dataset.f; renderMod(); }));
+$("#modRuleF").innerHTML += RULES.map((r) => `<option value="${r.code}">${r.code} · ${esc(r.title)}</option>`).join("");
+$("#modQ").addEventListener("input", renderMod);
+["#modRuleF", "#modTypeF"].forEach((s) => $(s).addEventListener("change", renderMod));
 
 async function runScan() {
   scanning = true; renderMod();
@@ -430,12 +440,14 @@ $("#annForm").addEventListener("submit", async (e) => {
 
 /* ---------- Nhật ký hệ thống ---------- */
 const LOG_ICON = { ban: "lock", unban: "check-circle", "delete-project": "trash", announcement: "bell", export: "file", moderation: "octagon", appeal: "message" };
-function logItems(list) {
-  return list.map((l) => `<li><span class="act-ic">${icon(LOG_ICON[l.action] || "activity", "ic-sm")}</span><div class="txt"><b>${esc(l.actorEmail)}</b> ${esc(l.text)}</div><time>${timeAgo(l.createdAt)}</time></li>`).join("");
+function logItems(list, q = "") {
+  return list.map((l) => `<li><span class="act-ic">${icon(LOG_ICON[l.action] || "activity", "ic-sm")}</span><div class="txt"><b>${highlight(l.actorEmail, q)}</b> ${highlight(l.text, q)}</div><time>${timeAgo(l.createdAt)}</time></li>`).join("");
 }
 function renderLogs() {
-  $("#logNum").textContent = logs.length ? `${logs.length} bản ghi` : "";
-  $("#logList").innerHTML = logItems(logs.slice(0, 200)) || `<li class="empty" style="border:none">Chưa có bản ghi nào.</li>`;
+  const q = $("#logQ").value.trim(), act = $("#logAct").value;
+  const list = logs.filter((l) => (act === "all" || l.action === act) && matches(q, l.actorEmail, l.text));
+  $("#logNum").textContent = logs.length ? (q || act !== "all" ? `${list.length}/${logs.length} bản ghi` : `${logs.length} bản ghi`) : "";
+  $("#logList").innerHTML = logItems(list.slice(0, 300), q) || `<li class="empty" style="border:none">Chưa có bản ghi nào.</li>`;
   paint($("#logList"));
   renderOverview();
 }
@@ -460,8 +472,11 @@ function exportCsv() {
 }
 
 $("#uSearch").addEventListener("input", renderUsers);
+$("#logQ").addEventListener("input", renderLogs);
+$("#logAct").addEventListener("change", renderLogs);
 $("#uStatus").addEventListener("change", renderUsers);
 $("#pSearch").addEventListener("input", renderProjects);
+$("#pStatus").addEventListener("change", renderProjects);
 $("#btnExport").addEventListener("click", exportCsv);
 $("#qaExport").addEventListener("click", exportCsv);
 document.addEventListener("click", (e) => {

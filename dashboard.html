@@ -62,19 +62,29 @@
         </div>
         <div class="card-body">
           <div class="toolbar">
-            <label class="search"><span class="ic ic-sm" data-icon="search"></span><input id="projSearch" type="search" placeholder="Tìm kiếm dự án..."></label>
+            <label class="search"><span class="ic ic-sm" data-icon="search"></span><input id="projSearch" type="search" placeholder="Tìm theo tên, mô tả, công việc..."></label>
             <select id="projRole" class="select" aria-label="Vai trò">
               <option value="all">Vai trò: Tất cả</option>
               <option value="LEADER">Trưởng nhóm</option>
               <option value="MEMBER">Thành viên</option>
               <option value="VIEWER">Người xem</option>
             </select>
+            <select id="projStatus" class="select" aria-label="Trạng thái">
+              <option value="all">Trạng thái: Tất cả</option>
+              <option value="ACTIVE">Đang thực hiện</option>
+              <option value="PAUSED">Tạm dừng</option>
+              <option value="CLOSED">Đã đóng</option>
+              <option value="late">Đã quá hạn</option>
+              <option value="public">Đang công khai</option>
+            </select>
             <select id="projSort" class="select" aria-label="Sắp xếp">
               <option value="new">Sắp xếp: Mới nhất</option>
+              <option value="due">Hạn chót gần nhất</option>
               <option value="progress">Tiến độ cao nhất</option>
               <option value="name">Tên A → Z</option>
             </select>
           </div>
+          <div class="filter-info" id="projInfo" hidden></div>
           <div class="proj-list" id="projList"><div class="empty">Đang tải dự án...</div></div>
         </div>
       </div>

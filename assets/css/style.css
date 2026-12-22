@@ -1264,3 +1264,10 @@ mark { background: #fff1a8; color: inherit; border-radius: 3px; padding: 0 1px; 
 .doc-refresh { display: flex; justify-content: space-between; align-items: center; padding: 8px 22px; border-top: 1px solid var(--line); }
 #tFiles .card-head { flex-wrap: wrap; gap: 12px; }
 @media (max-width: 900px) { .doc-row, .doc-row.cm-row { grid-template-columns: auto minmax(0, 1fr); } }
+.ontime { display: grid; gap: 8px; margin-bottom: 18px; }
+.ot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ot { border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.ot b { font-size: 20px; }
+.ot.ok { background: var(--green-100); color: #0d7a55; }
+.ot.warn { background: var(--amber-100); color: #a76a00; }
+.ot.bad { background: var(--red-100); color: #b8264b; }

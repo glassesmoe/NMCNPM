@@ -82,7 +82,7 @@ export const resendVerification = (user) => sendEmailVerification(user);
 
 export function resetPassword(email) { return sendPasswordResetEmail(need(), email.trim()); }
 
-export async function logout() { if (auth) await signOut(auth); location.href = "login.html"; }
+export async function logout() { if (auth) await signOut(auth); location.replace("login.html"); }
 
 /* Trả về user hiện tại (hoặc null) sau khi Firebase khôi phục phiên */
 export function currentUser() {

@@ -9,6 +9,7 @@ import {
   watchComments, addComment, deleteComment, removeCommentFiles, notify, watchActivity, logActivity,
   buildPublicSnapshot, savePublicSnapshot, deletePublicSnapshot,
   ROLES, STATUS, PRIORITY, PROJECT_STATUS, isOverdue, fmtDate, todayISO, dbError,
+  doneDateOf, onTime, withDoneDate,
   uploadFile, downloadFile, FILE_MAX_BYTES, FILE_MAX_PER_COMMENT, FILE_EXTS, watchFiles, listProjectComments } from "./data.js";
 import { matches, highlight, fileKind, FILE_KINDS } from "./search.js";
 
@@ -252,7 +253,7 @@ async function moveTask(t, to) {
   const prev = t.status;
   t.status = to; renderTasks();            // cập nhật lạc quan
   try {
-    await updateTask(PID, t.id, ME, { status: to });
+    await updateTask(PID, t.id, ME, withDoneDate({ status: to }, prev));
     const base = { projectId: PID, taskId: t.id };
     if (prev === "review" && to === "done" && isLeader()) {
       toast("Đã duyệt – chuyển sang Done", "check-circle");
@@ -568,7 +569,7 @@ $("#taskForm").addEventListener("submit", async (e) => {
       if (data.assigneeUid) notify(ME, [data.assigneeUid], { projectId: PID, taskId: ref.id, type: "assign", text: `đã giao cho bạn công việc “${data.title}”${data.due ? ` (hạn ${fmtDate(data.due)})` : ""}` });
     } else if (isLeader()) {
       const before = editing;
-      await updateTask(PID, before.id, ME, { title: data.title, description: data.description.trim(), assigneeUid: data.assigneeUid, status: data.status, priority: data.priority, due: data.due, phaseId: data.phaseId });
+      await updateTask(PID, before.id, ME, withDoneDate({ title: data.title, description: data.description.trim(), assigneeUid: data.assigneeUid, status: data.status, priority: data.priority, due: data.due, phaseId: data.phaseId }, before.status));
       toast("Đã lưu công việc", "check-circle");
       if (data.assigneeUid && data.assigneeUid !== before.assigneeUid) {
         notify(ME, [data.assigneeUid], { projectId: PID, taskId: before.id, type: "assign", text: `đã giao cho bạn công việc “${data.title}”${data.due ? ` (hạn ${fmtDate(data.due)})` : ""}` });
@@ -655,6 +656,16 @@ function renderReport() {
   $("#repPct").textContent = pct + "%";
   $("#repLegend").innerHTML = parts.map(({ s, n }) => `<div><span><i style="background:${STATUS[s].color}"></i>${STATUS[s].label}</span><b>${n}</b></div>`).join("") +
     `<div><span><i style="background:var(--red)"></i>Quá hạn</span><b>${tasks.filter(isOverdue).length}</b></div>`;
+  // Đúng hạn / trễ hạn
+  const doneDue = tasks.filter((t) => t.status === "done" && t.due);
+  const ok = doneDue.filter((t) => onTime(t)).length, lateDone = doneDue.length - ok, lateOpen = tasks.filter(isOverdue).length;
+  const otRate = doneDue.length ? Math.round((ok / doneDue.length) * 100) : 0;
+  $("#repOnTime").innerHTML = `<div class="ot-grid">
+    <div class="ot ok"><b>${ok}</b><span>Hoàn thành đúng hạn</span></div>
+    <div class="ot warn"><b>${lateDone}</b><span>Hoàn thành trễ hạn</span></div>
+    <div class="ot bad"><b>${lateOpen}</b><span>Đang quá hạn</span></div></div>
+    <div class="meta-row"><div class="progress" style="flex:1"><span style="width:${otRate}%"></span></div><b>${otRate}%</b></div>
+    <small class="muted">Tỷ lệ đúng hạn trên ${doneDue.length} việc đã hoàn thành có hạn chót</small>`;
   // Theo ưu tiên
   const maxP = Math.max(1, ...["high", "mid", "low"].map((p) => tasks.filter((t) => t.priority === p).length));
   $("#repPrio").innerHTML = ["high", "mid", "low"].map((p) => {
@@ -676,11 +687,12 @@ function renderReport() {
     const t = tasks.filter((x) => x.assigneeUid === u);
     const d = t.filter((x) => x.status === "done").length;
     const rate = t.length ? Math.round((d / t.length) * 100) : 0;
+    const dd = t.filter((x) => x.status === "done" && x.due), okN = dd.filter((x) => onTime(x)).length;
     return `<tr><td><span class="person">${avatar(users[u] || { uid: u, name: "?" })}${esc(uname(u))}</span></td><td>${rolePill(project.members[u])}</td>
-      <td>${t.length}</td><td>${t.filter((x) => x.status === "progress").length}</td><td>${t.filter((x) => x.status === "review").length}</td><td>${d}</td>
+      <td>${t.length}</td><td>${t.filter((x) => x.status === "progress").length}</td><td>${t.filter((x) => x.status === "review").length}</td><td>${d}</td><td>${dd.length ? `${okN}/${dd.length}` : "—"}</td>
       <td class="${t.filter(isOverdue).length ? "late" : ""}">${t.filter(isOverdue).length}</td>
       <td><div class="meta-row" style="min-width:110px"><div class="progress" style="flex:1"><span style="width:${rate}%"></span></div><b>${rate}%</b></div></td></tr>`;
-  }).join("") + (tasks.some((t) => !t.assigneeUid) ? `<tr><td colspan="2" class="muted">Chưa giao</td><td>${tasks.filter((t) => !t.assigneeUid).length}</td><td colspan="5"></td></tr>` : "");
+  }).join("") + (tasks.some((t) => !t.assigneeUid) ? `<tr><td colspan="2" class="muted">Chưa giao</td><td>${tasks.filter((t) => !t.assigneeUid).length}</td><td colspan="6"></td></tr>` : "");
   // Quá hạn / sắp đến hạn
   const soon = addDays(todayISO(), 7);
   const dueList = tasks.filter((t) => t.status !== "done" && t.due && t.due <= soon).sort((a, b) => a.due.localeCompare(b.due));
@@ -690,8 +702,9 @@ function renderReport() {
   $$("#repDue tr[data-id]").forEach((tr) => tr.addEventListener("click", () => openTask(tasks.find((t) => t.id === tr.dataset.id))));
 }
 $("#btnCsv").addEventListener("click", () => {
-  const rows = [["Công việc", "Mô tả", "Giai đoạn", "Người thực hiện", "Trạng thái", "Ưu tiên", "Hạn chót", "Quá hạn"]];
-  tasks.forEach((t) => rows.push([t.title, t.description || "", phaseName(t.phaseId), t.assigneeUid ? uname(t.assigneeUid) : "", STATUS[t.status].label, (PRIORITY[t.priority] || PRIORITY.mid).label, t.due ? fmtDate(t.due) : "", isOverdue(t) ? "Có" : ""]));
+  const rows = [["Công việc", "Mô tả", "Giai đoạn", "Người thực hiện", "Trạng thái", "Ưu tiên", "Hạn chót", "Ngày hoàn thành", "Đúng hạn", "Quá hạn"]];
+  tasks.forEach((t) => rows.push([t.title, t.description || "", phaseName(t.phaseId), t.assigneeUid ? uname(t.assigneeUid) : "", STATUS[t.status].label, (PRIORITY[t.priority] || PRIORITY.mid).label, t.due ? fmtDate(t.due) : "",
+    doneDateOf(t) ? fmtDate(doneDateOf(t)) : "", onTime(t) === null ? "" : onTime(t) ? "Đúng hạn" : "Trễ hạn", isOverdue(t) ? "Có" : ""]));
   const csv = "\ufeff" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));

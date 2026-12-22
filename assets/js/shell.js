@@ -137,6 +137,14 @@ function renderTopbar(user, admin, slot) {
  * opts.requireAdmin: true → chỉ admin
  * opts.onProjects(list), opts.onInvites(list): nhận dữ liệu realtime
  */
+// Quay lại bằng nút Back sau khi đăng xuất: trình duyệt có thể hiện lại trang từ bộ nhớ đệm (bfcache)
+// → kiểm tra lại phiên, nếu đã đăng xuất thì chuyển về trang Đăng nhập.
+window.addEventListener("pageshow", async (e) => {
+  if (!e.persisted) return;
+  const u = await currentUser();
+  if (!u) location.replace("login.html");
+});
+
 export async function initShell(opts = {}) {
   const here = location.pathname.split("/").pop() + location.search;
   const next = encodeURIComponent(here || "dashboard.html");

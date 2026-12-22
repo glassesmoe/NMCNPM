@@ -205,8 +205,25 @@ export const createTask = (pid, user, data) => addDoc(collection(db, "projects",
   title: data.title.trim(), description: (data.description || "").trim(),
   status: data.status || "todo", priority: data.priority || "mid", due: data.due || "",
   assigneeUid: data.assigneeUid || null, phaseId: data.phaseId || "",
+  ...(data.status === "done" ? { doneDate: todayISO() } : {}),
   createdBy: user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: user.uid
 });
+/** Ngày hoàn thành (doneDate) dùng để thống kê "đúng hạn / trễ hạn"; ưu tiên doneDate, dự phòng updatedAt. */
+export function doneDateOf(t) {
+  if (t.status !== "done") return "";
+  if (t.doneDate) return t.doneDate;
+  const ms = tsMillis(t.updatedAt);
+  return ms ? new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : "";
+}
+/** Việc đã xong: true = đúng hạn, false = trễ, null = không có hạn chót. */
+export const onTime = (t) => (t.status === "done" && t.due ? (doneDateOf(t) || todayISO()) <= t.due : null);
+/** Bổ sung doneDate khi chuyển sang Done, xoá khi đưa ra khỏi Done. */
+export function withDoneDate(patch, prevStatus) {
+  if (!("status" in patch)) return patch;
+  if (patch.status === "done" && prevStatus !== "done") return { ...patch, doneDate: todayISO() };
+  if (patch.status !== "done" && prevStatus === "done") return { ...patch, doneDate: "" };
+  return patch;
+}
 export const updateTask = (pid, tid, user, patch) =>
   updateDoc(doc(db, "projects", pid, "tasks", tid), { ...patch, updatedAt: serverTimestamp(), updatedBy: user.uid });
 export async function deleteTask(pid, tid) {

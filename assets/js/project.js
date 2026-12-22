@@ -6,7 +6,7 @@ import { initShell, esc, icon, paint, toast, rolePill, coverFor, avatar, confirm
 import {
   watchProject, watchTasks, createTask, updateTask, deleteTask, getUsers,
   inviteMember, cancelInvite, findUserByEmail, changeRole, removeMember, leaveProject, updateProjectInfo, deleteProject,
-  watchComments, addComment, deleteComment, notify, watchActivity, logActivity,
+  watchComments, addComment, deleteComment, removeCommentFiles, notify, watchActivity, logActivity,
   buildPublicSnapshot, savePublicSnapshot, deletePublicSnapshot,
   ROLES, STATUS, PRIORITY, PROJECT_STATUS, isOverdue, fmtDate, todayISO, dbError,
   uploadFile, downloadFile, FILE_MAX_BYTES, FILE_MAX_PER_COMMENT, FILE_EXTS } from "./data.js";
@@ -305,6 +305,7 @@ function openTask(t, presetStatus) {
     $("#cmReadonly").textContent = isClosed() ? "Dự án đã đóng – không thể bình luận." : "Người xem chỉ đọc được bình luận.";
     $("#cmText").value = ""; $("#cmLinkUrl").value = ""; $("#cmLinkName").value = ""; $("#cmLinkRow").hidden = true;
     pendingFiles = []; renderPending();
+    selecting = false; selected.clear(); $("#cmSelBar").hidden = true; $("#cmSelectBtn").hidden = true;
     $("#cmList").innerHTML = `<div class="cm-empty">Đang tải bình luận...</div>`;
     unsubComments = watchComments(PID, t.id, renderComments, (e) => { $("#cmList").innerHTML = `<div class="cm-empty">${esc(dbError(e))}</div>`; });
   }
@@ -317,33 +318,106 @@ new MutationObserver(() => {
 }).observe($("#taskModal"), { attributes: true, attributeFilter: ["class"] });
 
 function linkHost(url) { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (_) { return ""; } }
+let lastComments = [];
+let selecting = false;
+const selected = new Set();           // khoá "commentId|fileId"
+const canDelComment = (c) => !isClosed() && (c.authorUid === ME.uid || isLeader());
+function deletableFiles() {
+  return lastComments.filter(canDelComment).flatMap((c) => (c.files || []).map((f) => ({ c, f, key: `${c.id}|${f.id}` })));
+}
+function updateSelBar() {
+  const n = selected.size;
+  $("#cmSelCount").textContent = n ? `Đã chọn ${n} tệp` : "Chưa chọn tệp nào";
+  $("#cmSelDelete").disabled = !n;
+  $("#cmSelDelete").lastChild.textContent = n ? `Xoá ${n} tệp` : "Xoá đã chọn";
+  const all = deletableFiles();
+  $("#cmSelAll").textContent = all.length && all.every((x) => selected.has(x.key)) ? "Bỏ chọn tất cả" : "Chọn tất cả";
+}
+function setSelecting(on) {
+  selecting = on && !isClosed();
+  if (!selecting) selected.clear();
+  $("#cmSelBar").hidden = !selecting;
+  renderComments(lastComments);
+}
 function renderComments(list) {
+  lastComments = list;
+  // Bỏ các lựa chọn không còn tồn tại
+  const valid = new Set(deletableFiles().map((x) => x.key));
+  [...selected].forEach((k) => { if (!valid.has(k)) selected.delete(k); });
+  if (selecting && !valid.size) { selecting = false; $("#cmSelBar").hidden = true; }
+  $("#cmSelectBtn").hidden = selecting || !valid.size;
   $("#cmCount").textContent = list.length;
   $("#cmList").innerHTML = list.map((c) => {
     const mine = c.authorUid === ME.uid;
-    const canDel = mine || isLeader();
+    const canDel = canDelComment(c);
     const links = (c.links || []).map((l) => `<a class="cm-file" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${icon("link", "ic-sm")}<span><b>${esc(l.name || linkHost(l.url) || "Tài liệu")}</b><small>${esc(linkHost(l.url))}</small></span></a>`).join("");
-    const files = (c.files || []).map((f, i) => `<button type="button" class="cm-file cm-doc" data-dl="${c.id}:${i}" title="Tải xuống ${esc(f.name)}">${fileBadge(f.name)}<span><b>${esc(f.name)}</b><small>${fmtSize(f.size)} · Nhấn để tải xuống</small></span>${icon("download", "ic-sm")}</button>`).join("");
+    const files = (c.files || []).map((f) => {
+      const key = `${c.id}|${f.id}`;
+      const pick = selecting && canDel ? `<label class="cm-pick" title="Chọn tệp này"><input type="checkbox" data-pick="${esc(key)}" ${selected.has(key) ? "checked" : ""}></label>` : "";
+      const del = canDel && !selecting ? `<button type="button" class="cm-file-del" data-delfile="${esc(key)}" title="Xoá tệp ${esc(f.name)}">${icon("trash", "ic-sm")}</button>` : "";
+      return `<div class="cm-file-row ${selected.has(key) ? "picked" : ""}">${pick}<button type="button" class="cm-file cm-doc" data-dl="${esc(key)}" title="Tải xuống ${esc(f.name)}">${fileBadge(f.name)}<span><b>${esc(f.name)}</b><small>${fmtSize(f.size)} · Nhấn để tải xuống</small></span>${icon("download", "ic-sm")}</button>${del}</div>`;
+    }).join("");
     return `<div class="cm ${mine ? "mine" : ""}">${avatar({ uid: c.authorUid, name: c.authorName })}
       <div class="cm-bubble"><div class="cm-meta"><b>${esc(c.authorName)}</b> ${rolePill(project.members[c.authorUid])}<small>${timeAgo(c.createdAt)}</small>
-      ${canDel ? `<button type="button" class="cm-del" data-del="${c.id}" title="Xoá">${icon("trash", "ic-xs")}</button>` : ""}</div>
+      ${canDel && !selecting ? `<button type="button" class="cm-del" data-del="${c.id}" title="Xoá bình luận">${icon("trash", "ic-xs")}</button>` : ""}</div>
       ${c.text ? `<p>${esc(c.text).replace(/\n/g, "<br>")}</p>` : ""}${links}${files}</div></div>`;
   }).join("") || `<div class="cm-empty">Chưa có bình luận. Hãy trao đổi hoặc đính kèm tài liệu (Word, Excel, PDF...) cho công việc này.</div>`;
   paint($("#cmList"));
+  const find = (key) => { const [cid, fid] = key.split("|"); const c = list.find((x) => x.id === cid); return { c, f: c && (c.files || []).find((y) => y.id === fid) }; };
   $$("#cmList [data-del]").forEach((b) => b.addEventListener("click", async () => {
-    if (!(await confirmBox("Xoá bình luận?", "Bình luận sẽ bị xoá vĩnh viễn.", "Xoá", true))) return;
     const c = list.find((x) => x.id === b.dataset.del);
-    try { await deleteComment(PID, editing.id, b.dataset.del, (c && c.files) || []); } catch (e) { toast(dbError(e), "alert"); }
+    if (!c || !canDelComment(c)) return;
+    const nf = (c.files || []).length;
+    if (!(await confirmBox("Xoá bình luận?", `Bình luận${nf ? ` và ${nf} tệp đính kèm` : ""} sẽ bị xoá vĩnh viễn.`, "Xoá", true))) return;
+    try { await deleteComment(PID, editing.id, c.id, c.files || []); toast("Đã xoá bình luận", "trash"); } catch (e) { toast(dbError(e), "alert"); }
+  }));
+  $$("#cmList [data-delfile]").forEach((b) => b.addEventListener("click", async () => {
+    const { c, f } = find(b.dataset.delfile);
+    if (!c || !f || !canDelComment(c)) return;
+    if (!(await confirmBox("Xoá tệp?", `“${f.name}” sẽ bị xoá vĩnh viễn khỏi bình luận.`, "Xoá tệp", true))) return;
+    try { await removeCommentFiles(PID, editing.id, c, [f.id]); toast(`Đã xoá tệp “${f.name}”`, "trash"); } catch (e) { toast(dbError(e), "alert"); }
+  }));
+  $$("#cmList [data-pick]").forEach((cb) => cb.addEventListener("change", () => {
+    cb.checked ? selected.add(cb.dataset.pick) : selected.delete(cb.dataset.pick);
+    cb.closest(".cm-file-row").classList.toggle("picked", cb.checked);
+    updateSelBar();
   }));
   $$("#cmList [data-dl]").forEach((b) => b.addEventListener("click", async () => {
-    const [cid, i] = b.dataset.dl.split(":"); const c = list.find((x) => x.id === cid); const f = c && c.files[+i];
+    if (selecting) { const cb = b.parentElement.querySelector("[data-pick]"); if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event("change")); } return; }
+    const { f } = find(b.dataset.dl);
     if (!f) return;
     const small = $("small", b), old = small.textContent; b.disabled = true; small.textContent = "Đang tải xuống...";
     try { await downloadFile(PID, f); } catch (e) { toast(e.message && !e.code ? e.message : dbError(e), "alert"); }
     finally { b.disabled = false; small.textContent = old; }
   }));
-  const box = $("#cmList"); box.scrollTop = box.scrollHeight;
+  if (selecting) updateSelBar();
+  const box = $("#cmList"); if (!selecting) box.scrollTop = box.scrollHeight;
 }
+
+$("#cmSelectBtn").addEventListener("click", () => setSelecting(true));
+$("#cmSelCancel").addEventListener("click", () => setSelecting(false));
+$("#cmSelAll").addEventListener("click", () => {
+  const all = deletableFiles();
+  const allOn = all.every((x) => selected.has(x.key));
+  all.forEach((x) => (allOn ? selected.delete(x.key) : selected.add(x.key)));
+  renderComments(lastComments);
+});
+$("#cmSelDelete").addEventListener("click", async () => {
+  const picks = deletableFiles().filter((x) => selected.has(x.key));
+  if (!picks.length) return;
+  const names = picks.slice(0, 3).map((x) => `“${x.f.name}”`).join(", ") + (picks.length > 3 ? ` và ${picks.length - 3} tệp khác` : "");
+  if (!(await confirmBox(`Xoá ${picks.length} tệp?`, `${names} sẽ bị xoá vĩnh viễn, không thể khôi phục.`, `Xoá ${picks.length} tệp`, true))) return;
+  const btn = $("#cmSelDelete"); btn.disabled = true;
+  const byComment = new Map();
+  picks.forEach((x) => { if (!byComment.has(x.c.id)) byComment.set(x.c.id, { c: x.c, ids: [] }); byComment.get(x.c.id).ids.push(x.f.id); });
+  let ok = 0;
+  try {
+    for (const { c, ids } of byComment.values()) { await removeCommentFiles(PID, editing.id, c, ids); ok += ids.length; }
+    toast(`Đã xoá ${ok} tệp`, "trash");
+    setSelecting(false);
+  } catch (e) { toast(`${ok ? `Đã xoá ${ok} tệp. ` : ""}${dbError(e)}`, "alert"); }
+  finally { btn.disabled = false; }
+});
 
 /* ---------- Đính kèm tệp ---------- */
 let pendingFiles = [];

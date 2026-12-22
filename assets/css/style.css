@@ -1143,3 +1143,14 @@ button.cm-file:disabled { opacity: .7; cursor: progress; }
 .cm-chip-x { border: 0; background: transparent; cursor: pointer; color: var(--muted); display: grid; place-items: center; padding: 2px; border-radius: 6px; }
 .cm-chip-x:hover { background: #fee2e2; color: #be123c; }
 .cm-file > .file-badge { display: grid; flex-direction: row; height: 34px; align-self: center; }
+
+/* Xoá tệp: từng tệp & chọn nhiều tệp */
+.cm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cm-selbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 8px; padding: 8px 10px; border-radius: 12px; background: #fff1f2; border: 1px solid #fecdd3; font-size: 13px; font-weight: 600; color: #9f1239; }
+.cm-file-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.cm-file-row .cm-file { margin-top: 0; flex: 1; min-width: 0; }
+.cm-file-row.picked .cm-file { border-color: #f43f5e; background: #fff1f2; }
+.cm-file-del { flex: none; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.cm-file-del:hover { color: #be123c; border-color: #fda4af; background: #fff1f2; }
+.cm-pick { flex: none; display: grid; place-items: center; width: 26px; cursor: pointer; }
+.cm-pick input { width: 18px; height: 18px; accent-color: #e11d48; cursor: pointer; }

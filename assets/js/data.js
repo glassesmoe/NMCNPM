@@ -100,6 +100,8 @@ export async function createProject(user, { name, description, startDate, endDat
 export const updateProjectInfo = (pid, patch) => updateDoc(doc(db, "projects", pid), patch);
 
 export async function deleteProject(pid) {
+  // Đánh dấu "đang xoá" để Security Rules cho phép dọn bình luận / tệp kể cả khi dự án đã đóng
+  try { await updateDoc(doc(db, "projects", pid), { deleting: true }); } catch (_) { /* Admin không sửa được dự án – Rules đã cho phép Admin xoá */ }
   const refs = [];
   const tasks = await getDocs(collection(db, "projects", pid, "tasks"));
   for (const t of tasks.docs) {
@@ -273,6 +275,16 @@ export async function downloadFile(pid, f) {
   const url = URL.createObjectURL(new Blob(parts, { type: f.type || "application/octet-stream" }));
   const a = document.createElement("a"); a.href = url; a.download = f.name || "tai-lieu"; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+/** Xoá một số tệp khỏi một bình luận. Bình luận không còn nội dung, link hay tệp thì xoá luôn bình luận. */
+export async function removeCommentFiles(pid, tid, comment, fileIds) {
+  const drop = new Set(fileIds);
+  const remain = (comment.files || []).filter((f) => !drop.has(f.id));
+  const ref = doc(db, "projects", pid, "tasks", tid, "comments", comment.id);
+  if (!remain.length && !(comment.text || "").trim() && !(comment.links || []).length) await deleteDoc(ref);
+  else await updateDoc(ref, { files: remain });
+  await deleteFiles(pid, [...drop]);
 }
 
 export async function deleteFiles(pid, ids) {

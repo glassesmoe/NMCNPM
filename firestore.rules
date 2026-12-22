@@ -53,6 +53,13 @@ service cloud.firestore {
       return changed().hasOnly(['assigneeUid', 'updatedAt', 'updatedBy']) && request.resource.data.assigneeUid == null;
     }
 
+    // Dự án đang được xoá (Trưởng nhóm đã bấm "Xoá dự án") – cho phép dọn dữ liệu con kể cả khi đã đóng
+    function deletingProject(pid) { return projectData(pid).get('deleting', false) == true; }
+    // Người có quyền xoá: chủ dữ liệu hoặc Trưởng nhóm, khi dự án chưa đóng (hoặc đang xoá dự án); Admin luôn được xoá
+    function canRemove(pid, ownerUid) {
+      return ((ownerUid == uid() || roleOf(pid) == 'LEADER') && (notClosed(pid) || deletingProject(pid))) || isAdmin();
+    }
+
     function invitePath(pid) { return /databases/$(database)/documents/invitations/$(pid + '_' + myEmail()); }
     function hasInvite(pid)  { return exists(invitePath(pid)) && get(invitePath(pid)).data.status == 'PENDING'; }
 
@@ -149,7 +156,13 @@ service cloud.firestore {
             && request.resource.data.get('files', []).size() <= 3
             && (request.resource.data.text.size() > 0 || request.resource.data.links.size() > 0
               || request.resource.data.get('files', []).size() > 0);
-          allow delete: if active() && (resource.data.authorUid == uid() || roleOf(pid) == 'LEADER' || isAdmin());
+          // Gỡ bớt tệp khỏi bình luận (chỉ được giảm danh sách files)
+          allow update: if active() && notClosed(pid)
+            && (resource.data.authorUid == uid() || roleOf(pid) == 'LEADER')
+            && changed().hasOnly(['files'])
+            && request.resource.data.files is list
+            && request.resource.data.files.size() < resource.data.get('files', []).size();
+          allow delete: if active() && canRemove(pid, resource.data.authorUid);
         }
       }
 
@@ -162,7 +175,7 @@ service cloud.firestore {
           && request.resource.data.name is string && request.resource.data.name.size() <= 200
           && request.resource.data.size is int && request.resource.data.size <= 5242880
           && request.resource.data.chunks is int && request.resource.data.chunks <= 12;
-        allow delete: if active() && (resource.data.uploaderUid == uid() || roleOf(pid) == 'LEADER' || isAdmin());
+        allow delete: if active() && canRemove(pid, resource.data.uploaderUid);
 
         match /chunks/{cid} {
           allow read: if active() && (roleOf(pid) != '' || isAdmin());
@@ -170,7 +183,7 @@ service cloud.firestore {
             && roleOf(pid) in ['LEADER', 'MEMBER']
             && request.resource.data.uploaderUid == uid()
             && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
-          allow delete: if active() && (resource.data.uploaderUid == uid() || roleOf(pid) == 'LEADER' || isAdmin());
+          allow delete: if active() && canRemove(pid, resource.data.uploaderUid);
         }
       }
 

@@ -63,8 +63,17 @@ export function confirmBox(title, message, okText = "Xác nhận", danger = fals
     const done = (v) => { m.classList.remove("open"); yes.onclick = no.onclick = m.onclick = null; resolve(v); };
     yes.onclick = () => done(true); no.onclick = () => done(false);
     m.onclick = (e) => { if (e.target === m) done(false); };
+    const onKey = (e) => { if (e.key === "Escape") { document.removeEventListener("keydown", onKey); if (m.classList.contains("open")) done(false); } };
+    document.addEventListener("keydown", onKey);
     m.classList.add("open");
+    no.focus();
   });
+}
+
+/* Xác nhận trước khi đăng xuất */
+export async function askLogout() {
+  document.querySelectorAll(".dropdown.open, .user-menu.open").forEach((d) => d.classList.remove("open"));
+  if (await confirmBox("Đăng xuất?", "Bạn có chắc chắn muốn đăng xuất khỏi TaskManager không?", "Đăng xuất", true)) logout();
 }
 
 /* ---------- Dựng khung ---------- */
@@ -160,7 +169,7 @@ export async function initShell(opts = {}) {
   const dd = top.querySelector("[data-dd-menu]");
   top.querySelector("[data-dd]").addEventListener("click", (e) => { e.stopPropagation(); dd.classList.toggle("open"); });
   document.addEventListener("click", () => dd.classList.remove("open"));
-  document.querySelectorAll("[data-logout]").forEach((el) => el.addEventListener("click", (e) => { e.preventDefault(); logout(); }));
+  document.querySelectorAll("[data-logout]").forEach((el) => el.addEventListener("click", (e) => { e.preventDefault(); askLogout(); }));
 
   // Danh sách dự án trong sidebar (realtime)
   const navBox = side.querySelector("[data-nav-projects]");
@@ -249,6 +258,6 @@ function showBanned(me) {
     <button class="btn btn-primary" id="bannedOut">${icon("logout", "ic-sm")}Đăng xuất</button>
   </div></div>`;
   paint(document.body);
-  document.getElementById("bannedOut").onclick = () => logout();
+  document.getElementById("bannedOut").onclick = () => askLogout();
   document.documentElement.classList.remove("auth-pending");
 }

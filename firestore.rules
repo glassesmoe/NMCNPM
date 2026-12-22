@@ -45,6 +45,14 @@ service cloud.firestore {
         || request.resource.data.due <= projectData(pid).endDate;
     }
 
+    // Dự án ở trạng thái "Đã đóng" thì công việc và bình luận chỉ đọc
+    function notClosed(pid) { return projectData(pid).get('status', 'ACTIVE') != 'CLOSED'; }
+
+    // Chỉ gỡ người thực hiện (dùng khi xoá thành viên / thành viên rời dự án) – được phép cả khi dự án đã đóng
+    function unassignOnly() {
+      return changed().hasOnly(['assigneeUid', 'updatedAt', 'updatedBy']) && request.resource.data.assigneeUid == null;
+    }
+
     function invitePath(pid) { return /databases/$(database)/documents/invitations/$(pid + '_' + myEmail()); }
     function hasInvite(pid)  { return exists(invitePath(pid)) && get(invitePath(pid)).data.status == 'PENDING'; }
 
@@ -105,7 +113,7 @@ service cloud.firestore {
         allow read: if active() && (roleOf(pid) != '' || isAdmin());
 
         // LEADER tạo mọi việc; MEMBER chỉ tự tạo việc giao cho mình
-        allow create: if active() && validDue(pid) && (
+        allow create: if active() && notClosed(pid) && validDue(pid) && (
           roleOf(pid) == 'LEADER'
           || (roleOf(pid) == 'MEMBER'
             && request.resource.data.assigneeUid == uid()
@@ -115,12 +123,14 @@ service cloud.firestore {
         // LEADER sửa tất cả (kể cả nghiệm thu → done);
         // MEMBER chỉ đổi trạng thái việc của mình giữa todo / progress / review
         allow update: if active() && (
-          (roleOf(pid) == 'LEADER' && validDue(pid))
+          (roleOf(pid) == 'LEADER' && (unassignOnly() || (notClosed(pid) && validDue(pid))))
           || (roleOf(pid) == 'MEMBER'
             && resource.data.assigneeUid == uid()
-            && changed().hasOnly(['status', 'updatedAt', 'updatedBy'])
-            && resource.data.status != 'done'
-            && request.resource.data.status in ['todo', 'progress', 'review']));
+            && (unassignOnly()
+              || (notClosed(pid)
+                && changed().hasOnly(['status', 'updatedAt', 'updatedBy'])
+                && resource.data.status != 'done'
+                && request.resource.data.status in ['todo', 'progress', 'review']))));
 
         allow delete: if active() && (roleOf(pid) == 'LEADER' || isAdmin());
 
@@ -128,6 +138,7 @@ service cloud.firestore {
         match /comments/{cid} {
           allow read: if active() && (roleOf(pid) != '' || isAdmin());
           allow create: if active()
+            && notClosed(pid)
             && roleOf(pid) in ['LEADER', 'MEMBER']
             && request.resource.data.authorUid == uid()
             && request.resource.data.text is string

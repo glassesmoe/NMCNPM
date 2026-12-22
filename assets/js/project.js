@@ -25,14 +25,16 @@ let openedFromLink = false;
 /* ---------- Quyền ---------- */
 const isLeader = () => myRole === "LEADER";
 const isMember = () => myRole === "MEMBER";
+const isClosed = () => !!project && project.status === "CLOSED";
 const canReport = () => isLeader() || (!myRole && ADMIN);
 function canMove(t, to) {
+  if (isClosed()) return false;
   if (isLeader()) return true;
   if (isMember()) return t.assigneeUid === ME.uid && t.status !== "done" && to !== "done";
   return false;
 }
-const canDrag = (t) => isLeader() || (isMember() && t.assigneeUid === ME.uid && t.status !== "done");
-const canCreate = () => isLeader() || isMember();
+const canDrag = (t) => !isClosed() && (isLeader() || (isMember() && t.assigneeUid === ME.uid && t.status !== "done"));
+const canCreate = () => !isClosed() && (isLeader() || isMember());
 const leaderIds = () => Object.entries(project.members).filter(([, r]) => r === "LEADER").map(([u]) => u);
 const uname = (u) => (users[u] && users[u].name) || "Người dùng";
 const phases = () => (project && Array.isArray(project.phases) ? project.phases : []);
@@ -78,6 +80,7 @@ async function renderHeader() {
   $("#tabReport").hidden = !canReport();
   $("#inviteBox").hidden = !isLeader();
   $("#btnLeave").hidden = !myRole;
+  $("#btnLeaveTop").hidden = !myRole;
 
   const banner = $("#roleBanner");
   const msg = {
@@ -85,9 +88,11 @@ async function renderHeader() {
     VIEWER: `${icon("eye", "ic-sm")}<span>Bạn đang ở <b>chế độ chỉ xem</b> – có thể theo dõi tiến độ nhưng không chỉnh sửa.</span>`,
     "": `${icon("shield", "ic-sm")}<span>Bạn đang xem với quyền <b>Quản trị viên hệ thống</b> (chỉ xem, không phải thành viên dự án).</span>`
   }[myRole];
-  banner.hidden = !msg;
-  banner.className = "role-banner " + (myRole === "VIEWER" ? "rb-view" : myRole === "" ? "rb-admin" : "");
-  banner.innerHTML = msg || "";
+  const closedMsg = `${icon("lock", "ic-sm")}<span>Dự án đã <b>đóng</b> – mọi công việc ở chế độ chỉ xem.${isLeader() ? " Bạn có thể mở lại dự án trong tab <b>Cài đặt</b>." : ""}</span>`;
+  const m = isClosed() ? closedMsg : msg;
+  banner.hidden = !m;
+  banner.className = "role-banner " + (isClosed() ? "rb-closed" : myRole === "VIEWER" ? "rb-view" : myRole === "" ? "rb-admin" : "");
+  banner.innerHTML = m || "";
 
   renderMembers();
   fillSettings();
@@ -114,7 +119,7 @@ function taskCard(t) {
   const u = t.assigneeUid ? users[t.assigneeUid] : null;
   const mine = t.assigneeUid === ME.uid;
   const ph = phaseName(t.phaseId);
-  const review = isLeader() && t.status === "review"
+  const review = isLeader() && !isClosed() && t.status === "review"
     ? `<div class="review-actions"><button class="btn btn-sm btn-ghost" data-back="${t.id}">Trả lại</button><button class="btn btn-sm btn-primary" data-approve="${t.id}">${icon("check", "ic-sm")}Duyệt</button></div>` : "";
   return `<article class="task ${pr.cls} ${canDrag(t) ? "" : "readonly"} ${mine ? "is-mine" : ""}" ${canDrag(t) ? 'draggable="true"' : ""} data-id="${t.id}">
     <div class="task-top"><h4>${esc(t.title)}</h4>${mine ? `<span class="mine-tag">Của tôi</span>` : ""}</div>
@@ -215,7 +220,7 @@ $$("#board .col").forEach((col) => {
 async function moveTask(t, to) {
   if (!t) return;
   if (!canMove(t, to)) {
-    return toast(isMember() && to === "done" ? "Chỉ trưởng nhóm mới duyệt việc sang Done." : "Bạn không có quyền di chuyển công việc này.", "lock");
+    return toast(isClosed() ? "Dự án đã đóng – không thể thay đổi công việc." : isMember() && to === "done" ? "Chỉ trưởng nhóm mới duyệt việc sang Done." : "Bạn không có quyền di chuyển công việc này.", "lock");
   }
   const prev = t.status;
   t.status = to; renderTasks();            // cập nhật lạc quan
@@ -274,10 +279,10 @@ function openTask(t, presetStatus) {
   showDueError("");
 
   // Quyền chỉnh trên form
-  const full = isLeader() || (!t && isMember());
-  const statusOnly = !!t && isMember() && t.assigneeUid === ME.uid && t.status !== "done";
+  const full = !isClosed() && (isLeader() || (!t && isMember()));
+  const statusOnly = !isClosed() && !!t && isMember() && t.assigneeUid === ME.uid && t.status !== "done";
   ["#fTitle", "#fDesc", "#fPriority", "#fDue", "#fPhase"].forEach((s) => ($(s).disabled = !full));
-  $("#fAssignee").disabled = !isLeader();
+  $("#fAssignee").disabled = !isLeader() || isClosed();
   $("#fStatus").disabled = !(full || statusOnly);
   $$("#fStatus option").forEach((o) => { o.disabled = isMember() && (o.value === "done" || (!t && o.value === "review")); });
 
@@ -285,18 +290,19 @@ function openTask(t, presetStatus) {
   $("#tmBadge").innerHTML = t ? `<span class="pill ${STATUS[t.status].pill}">${STATUS[t.status].label}</span>` : "";
   const by = t && t.createdBy ? uname(t.createdBy) : "";
   $("#tmSub").textContent = t ? (by ? `Tạo bởi ${by}` : "") : (isMember() ? "Việc bạn tạo sẽ được giao cho chính bạn." : "Giao việc cho thành viên trong dự án.");
-  $("#tmHint").textContent = !t ? (project.endDate ? `Hạn chót tối đa: ${fmtDate(project.endDate)} (hạn chót dự án).` : "") : statusOnly ? "Bạn chỉ có thể đổi trạng thái của việc này (To-Do / In Progress / In Review)." :
+  $("#tmHint").textContent = isClosed() ? "Dự án đã đóng – chỉ xem. Trưởng nhóm có thể mở lại dự án trong tab Cài đặt." : !t ? (project.endDate ? `Hạn chót tối đa: ${fmtDate(project.endDate)} (hạn chót dự án).` : "") : statusOnly ? "Bạn chỉ có thể đổi trạng thái của việc này (To-Do / In Progress / In Review)." :
     (!full ? (isMember() ? "Việc này không giao cho bạn nên bạn chỉ xem được." : myRole === "VIEWER" ? "Chế độ chỉ xem." : "") : "");
   $("#tmSave").hidden = !(full || statusOnly);
-  $("#tmDelete").hidden = !(t && isLeader());
+  $("#tmDelete").hidden = !(t && isLeader() && !isClosed());
 
   // Bình luận
   if (unsubComments) { unsubComments(); unsubComments = null; }
   $("#cmBox").hidden = !t;
   if (t) {
-    const canWrite = isLeader() || isMember();
+    const canWrite = !isClosed() && (isLeader() || isMember());
     $("#cmForm").hidden = !canWrite;
     $("#cmReadonly").hidden = canWrite || !myRole;
+    $("#cmReadonly").textContent = isClosed() ? "Dự án đã đóng – không thể bình luận." : "Người xem chỉ đọc được bình luận.";
     $("#cmText").value = ""; $("#cmLinkUrl").value = ""; $("#cmLinkName").value = ""; $("#cmLinkRow").hidden = true;
     $("#cmList").innerHTML = `<div class="cm-empty">Đang tải bình luận...</div>`;
     unsubComments = watchComments(PID, t.id, renderComments, (e) => { $("#cmList").innerHTML = `<div class="cm-empty">${esc(dbError(e))}</div>`; });
@@ -540,7 +546,7 @@ function renderMembers() {
     const roleCtl = isLeader() && !(me && leaderCount() === 1)
       ? `<select class="select select-sm" data-role-for="${u}">${Object.keys(ROLES).map((r) => `<option value="${r}" ${r === role ? "selected" : ""}>${ROLES[r].label}</option>`).join("")}</select>`
       : rolePill(role);
-    const rm = isLeader() && !me ? `<button class="icon-btn sm" title="Xoá khỏi dự án" data-remove="${u}">${icon("close", "ic-sm")}</button>` : "";
+    const rm = isLeader() && !me ? `<button class="btn btn-sm btn-danger-soft" title="Xoá ${esc(info.name)} khỏi dự án" data-remove="${u}">${icon("user-x", "ic-sm")}Xoá khỏi dự án</button>` : "";
     return `<div class="member">${avatar(info, "lg")}
       <div class="m-info"><b>${esc(info.name)}${me ? ' <span class="muted">(bạn)</span>' : ""}</b><small>${esc(info.email || "")}</small></div>
       <span class="m-tasks muted">${n} việc đang làm</span>${roleCtl}${rm}</div>`;
@@ -564,8 +570,13 @@ function renderMembers() {
   $$("[data-remove]").forEach((b) => b.addEventListener("click", async () => {
     const u = b.dataset.remove, name = uname(u);
     if (project.members[u] === "LEADER" && leaderCount() === 1) return toast("Không thể xoá trưởng nhóm duy nhất.", "alert");
-    if (!(await confirmBox("Xoá thành viên?", `${name} sẽ không còn truy cập dự án này.`, "Xoá", true))) return;
-    try { await removeMember(PID, u); toast(`Đã xoá ${name} khỏi dự án`, "user-x"); logActivity(PID, ME, "remove", `đã xoá ${name} khỏi dự án`); } catch (e) { toast(dbError(e), "alert"); }
+    const n = tasks.filter((t) => t.assigneeUid === u).length;
+    if (!(await confirmBox("Xoá thành viên?", `${name} sẽ không còn truy cập dự án này.${n ? ` ${n} công việc đang giao cho người này sẽ chuyển về “Chưa giao” để phân công lại.` : ""}`, "Xoá khỏi dự án", true))) return;
+    try {
+      await removeMember(project, ME, u, { tasks, notices: [{ to: u, type: "removed", text: `đã xoá bạn khỏi dự án “${project.name}”` }] });
+      toast(`Đã xoá ${name} khỏi dự án`, "user-x");
+      logActivity(PID, ME, "remove", `đã xoá ${name} khỏi dự án${n ? ` (${n} công việc chuyển về Chưa giao)` : ""}`);
+    } catch (e) { toast(dbError(e), "alert"); }
   }));
   $$("[data-cancel]").forEach((b) => b.addEventListener("click", async () => {
     try { await cancelInvite(PID, b.dataset.cancel); toast("Đã huỷ lời mời", "close"); } catch (e) { toast(dbError(e), "alert"); }
@@ -584,15 +595,18 @@ $("#inviteForm").addEventListener("submit", async (e) => {
   finally { btn.disabled = false; }
 });
 
-$("#btnLeave").addEventListener("click", async () => {
+async function leave() {
   if (isLeader() && leaderCount() === 1) return toast("Bạn là trưởng nhóm duy nhất. Hãy chuyển quyền trưởng nhóm cho người khác trước khi rời.", "alert");
-  if (!(await confirmBox("Rời dự án?", `Bạn sẽ không còn truy cập “${project.name}”.`, "Rời dự án", true))) return;
+  const n = tasks.filter((t) => t.assigneeUid === ME.uid).length;
+  if (!(await confirmBox("Rời dự án?", `Bạn sẽ không còn truy cập “${project.name}”.${n ? ` ${n} công việc đang giao cho bạn sẽ chuyển về “Chưa giao”.` : ""}`, "Rời dự án", true))) return;
   try {
-    await logActivity(PID, ME, "leave", "đã rời dự án");
-    await leaveProject(PID, ME.uid);
+    await logActivity(PID, ME, "leave", `đã rời dự án${n ? ` (${n} công việc chuyển về Chưa giao)` : ""}`);
+    await leaveProject(project, ME, { tasks, notices: leaderIds().map((to) => ({ to, type: "leave", text: `đã rời dự án “${project.name}”` })) });
     location.href = "dashboard.html";
   } catch (e) { toast(dbError(e), "alert"); }
-});
+}
+$("#btnLeave").addEventListener("click", leave);
+$("#btnLeaveTop").addEventListener("click", leave);
 
 /* =========================================================
    Cài đặt + giai đoạn

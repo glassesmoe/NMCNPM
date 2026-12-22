@@ -113,10 +113,31 @@ export async function deleteProject(pid) {
 export const changeRole = (pid, uid, role) =>
   updateDoc(doc(db, "projects", pid), new FieldPath("members", uid), role);
 
-export const removeMember = (pid, uid) =>
-  updateDoc(doc(db, "projects", pid), new FieldPath("members", uid), deleteField(), "memberIds", arrayRemove(uid));
+/* Xoá thành viên / rời dự án.
+   Trong cùng một batch: gỡ người này khỏi các công việc đang được giao (assigneeUid = null),
+   gửi thông báo (vẫn hợp lệ vì Security Rules đọc trạng thái trước batch) rồi xoá khỏi members. */
+export async function removeMember(project, actor, uid, { tasks = [], notices = [] } = {}) {
+  const pid = project.id;
+  const pref = doc(db, "projects", pid);
+  const mine = tasks.filter((t) => t.assigneeUid === uid);
+  const unassign = (b, t) => b.update(doc(db, "projects", pid, "tasks", t.id), { assigneeUid: null, updatedAt: serverTimestamp(), updatedBy: actor.uid });
+  // Nếu quá nhiều công việc, gỡ trước theo lô (người dùng vẫn còn là thành viên)
+  let rest = mine;
+  while (rest.length > 400) {
+    const b = writeBatch(db); rest.slice(0, 400).forEach((t) => unassign(b, t)); await b.commit(); rest = rest.slice(400);
+  }
+  const batch = writeBatch(db);
+  rest.forEach((t) => unassign(batch, t));
+  notices.filter((n) => n.to && n.to !== actor.uid).forEach((n) => batch.set(doc(collection(db, "notifications")), {
+    toUid: n.to, fromUid: actor.uid, fromName: displayName(actor), read: false, createdAt: serverTimestamp(),
+    type: n.type, text: n.text, projectId: pid, taskId: null
+  }));
+  batch.update(pref, new FieldPath("members", uid), deleteField(), "memberIds", arrayRemove(uid));
+  await batch.commit();
+  return mine.length;
+}
 
-export const leaveProject = removeMember;
+export const leaveProject = (project, user, opts) => removeMember(project, user, user.uid, opts);
 
 /* ---------- Lời mời ---------- */
 export const inviteId = (pid, email) => `${pid}_${email.toLowerCase()}`;

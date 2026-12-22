@@ -41,6 +41,8 @@ const NOTIF = {
   comment: { icon: "message", cls: "ic-purple" },
   join: { icon: "users", cls: "ic-green" },
   role: { icon: "shield", cls: "ic-purple" },
+  removed: { icon: "user-x", cls: "ic-red" },
+  leave: { icon: "logout", cls: "ic-amber" },
   info: { icon: "bell", cls: "ic-purple" }
 };
 
@@ -190,7 +192,7 @@ export async function initShell(opts = {}) {
         <span class="np-body"><span><b>${esc(i.invitedByName || "Trưởng nhóm")}</b> mời bạn tham gia <b>${esc(i.projectName)}</b></span><small>${timeAgo(i.createdAt)} · Lời mời</small></span></a>`);
     const ns = notes.slice(0, 30).map((n) => {
       const t = NOTIF[n.type] || NOTIF.info;
-      const href = n.projectId ? `project.html?id=${encodeURIComponent(n.projectId)}${n.taskId ? "&task=" + encodeURIComponent(n.taskId) : ""}` : "dashboard.html";
+      const href = n.projectId && n.type !== "removed" ? `project.html?id=${encodeURIComponent(n.projectId)}${n.taskId ? "&task=" + encodeURIComponent(n.taskId) : ""}` : "dashboard.html";
       return `<a class="np-item ${n.read ? "" : "unread"}" href="${href}" data-nid="${esc(n.id)}">
         <span class="np-ic ${t.cls}">${icon(t.icon, "ic-sm")}</span>
         <span class="np-body"><span><b>${esc(n.fromName || "")}</b> ${esc(n.text)}</span><small>${timeAgo(n.createdAt)}</small></span></a>`;
@@ -243,7 +245,7 @@ function showBanned(me) {
     <h1>Tài khoản đã bị khoá</h1>
     <p>Tài khoản <b>${esc(me.email)}</b> đã bị quản trị viên tạm khoá nên không thể sử dụng hệ thống.</p>
     ${me.bannedReason ? `<div class="banned-reason"><small>Lý do</small>${esc(me.bannedReason)}</div>` : ""}
-    <p class="muted">Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ <a class="link" href="mailto:support@taskmanager.com">support@taskmanager.com</a>.</p>
+    <p class="muted">Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quản trị viên hệ thống.</p>
     <button class="btn btn-primary" id="bannedOut">${icon("logout", "ic-sm")}Đăng xuất</button>
   </div></div>`;
   paint(document.body);

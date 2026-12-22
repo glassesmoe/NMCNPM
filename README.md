@@ -46,6 +46,8 @@ Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authenticat
 - **Lịch**: công việc theo hạn chót, chuyển tháng, đánh dấu hạn chót dự án.
 - **Giai đoạn dự án**: Trưởng nhóm tạo các giai đoạn, gán công việc vào giai đoạn; tiến độ giai đoạn tính tự động.
 - **Nhật ký hoạt động**: ghi lại tạo / giao / chuyển / duyệt / xoá việc, mời, tham gia, đổi vai trò…
+- **Xoá thành viên / Rời dự án**: Trưởng nhóm bấm "Xoá khỏi dự án" trong tab Thành viên; ai cũng có nút "Rời dự án" ở đầu trang dự án. Các công việc đang giao cho người đó tự chuyển về "Chưa giao"; người bị xoá nhận thông báo, các trưởng nhóm nhận thông báo khi có người rời dự án. Trưởng nhóm duy nhất phải chuyển quyền trước khi rời.
+- **Dự án đã đóng**: khi Trưởng nhóm chuyển trạng thái sang "Đã đóng", công việc và bình luận chuyển sang chỉ xem (chặn cả ở giao diện và Security Rules); mở lại bằng cách đổi trạng thái trong tab Cài đặt.
 - **Quản trị tài khoản**: Admin khoá tài khoản vi phạm (kèm lý do) → người bị khoá thấy màn hình "Tài khoản đã bị khoá" và bị chặn đọc/ghi dữ liệu ở Security Rules; mở khoá lại được. Mọi thao tác quản trị ghi vào Nhật ký hệ thống.
 - **Thông báo hệ thống**: Admin gửi banner (Thông tin / Cảnh báo / Khẩn cấp) hiện cho mọi người dùng.
 - **Dự án công khai**: Trưởng nhóm bật trong Cài đặt → dự án xuất hiện ở trang chủ cho khách vãng lai. Chỉ một bản tóm tắt (`publicProjects`) được công khai, không lộ email, bình luận, lời mời.

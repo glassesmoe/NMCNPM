@@ -1121,3 +1121,9 @@ a.member:hover { background: var(--bg); }
 .pv-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 20px; border-radius: 18px; background: var(--primary-50); margin-bottom: 22px; }
 
 .pv-stack { display: flex; flex-direction: column; gap: 18px; }
+
+/* Nút nguy hiểm dạng nhẹ & dải thông báo dự án đã đóng */
+.btn-danger-soft { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+.btn-danger-soft:hover { background: #ffe4e6; border-color: #fda4af; }
+.member .btn-danger-soft { white-space: nowrap; }
+.role-banner.rb-closed { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }

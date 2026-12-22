@@ -4,10 +4,12 @@
    projects/{pid}                   – dự án, members: { uid: LEADER|MEMBER|VIEWER }
    projects/{pid}/tasks/{tid}       – công việc
    invitations/{pid}_{email}        – lời mời tham gia dự án
+   reports/{rid}                    – báo cáo vi phạm tiêu chuẩn cộng đồng
+   users/{uid}/warnings/{wid}       – cảnh cáo vi phạm (kèm khiếu nại)
    ========================================================= */
 import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc,
-  query, where, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, FieldPath
+  query, where, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, FieldPath, collectionGroup
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { app, isConfigured, displayName } from "./auth.js";
 
@@ -345,12 +347,117 @@ export async function getMyUserDoc(uid) {
   const s = await getDoc(doc(db, "users", uid));
   return s.exists() ? { id: s.id, ...s.data() } : null;
 }
-export const banUser = (uid, admin, reason) => updateDoc(doc(db, "users", uid), {
-  banned: true, bannedReason: (reason || "").trim(), bannedAt: serverTimestamp(), bannedBy: admin.email
+/** Khoá tài khoản. days > 0: khoá có thời hạn; days <= 0 hoặc bỏ trống: khoá vĩnh viễn. */
+export const banUser = (uid, admin, reason, days = -1) => updateDoc(doc(db, "users", uid), {
+  banned: true, bannedReason: (reason || "").trim(), bannedAt: serverTimestamp(), bannedBy: admin.email,
+  bannedUntil: days > 0 ? new Date(Date.now() + days * 864e5) : null
 });
 export const unbanUser = (uid) => updateDoc(doc(db, "users", uid), {
-  banned: false, bannedReason: "", bannedAt: null, bannedBy: ""
+  banned: false, bannedReason: "", bannedAt: null, bannedBy: "", bannedUntil: null
 });
+/** Còn bị khoá không (khoá có thời hạn tự hết khi qua ngày mở khoá). */
+export function isBannedNow(u) {
+  if (!u || !u.banned) return false;
+  const until = u.bannedUntil && u.bannedUntil.toMillis ? u.bannedUntil.toMillis() : 0;
+  return !until || until > Date.now();
+}
+
+/* ---------- Điều khoản sử dụng ---------- */
+export const acceptTerms = (uid, version) => updateDoc(doc(db, "users", uid), { termsVersion: version, termsAcceptedAt: serverTimestamp() });
+
+/* ---------- Báo cáo vi phạm ----------
+   reports/{rid}: { type: comment|project|user, targetKey, projectId, projectName, taskId, taskTitle, commentId,
+                    targetUid, targetName, excerpt, files, rule, detail, reporterUid, reporterName, auto, status, ... } */
+export const targetKeyOf = (r) => r.type === "comment" ? `c:${r.projectId}/${r.taskId}/${r.commentId}` : r.type === "project" ? `p:${r.projectId}` : `u:${r.targetUid}`;
+export async function submitReport(user, data) {
+  const r = {
+    type: data.type, projectId: data.projectId || "", projectName: (data.projectName || "").slice(0, 120),
+    taskId: data.taskId || "", taskTitle: (data.taskTitle || "").slice(0, 160), commentId: data.commentId || "",
+    targetUid: data.targetUid || "", targetName: (data.targetName || "").slice(0, 80),
+    excerpt: (data.excerpt || "").slice(0, 600), files: (data.files || []).slice(0, 3).map((f) => String(f).slice(0, 200)),
+    rule: data.rule, detail: (data.detail || "").trim().slice(0, 500),
+    reporterUid: user.uid, reporterName: displayName(user), auto: !!data.auto, byAdmin: !!data.byAdmin,
+    status: "OPEN", createdAt: serverTimestamp()
+  };
+  r.targetKey = targetKeyOf(r);
+  const ref = await addDoc(collection(db, "reports"), r);
+  return { id: ref.id, ...r };
+}
+export const watchReports = (cb, onErr) => onSnapshot(collection(db, "reports"),
+  (s) => cb(snapList(s).sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt))), onErr);
+export const watchMyReports = (uid, cb, onErr) => onSnapshot(query(collection(db, "reports"), where("reporterUid", "==", uid)),
+  (s) => cb(snapList(s).sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt))), onErr);
+/** Đóng một nhóm báo cáo (cùng nội dung): status RESOLVED (vi phạm) | DISMISSED (không vi phạm). */
+export async function closeReports(ids, admin, { status, rule, actionText, note }) {
+  const b = writeBatch(db);
+  ids.forEach((id) => b.update(doc(db, "reports", id), {
+    status, decidedRule: rule || "", actionText: actionText || "", note: (note || "").slice(0, 500),
+    resolvedBy: admin.email, resolvedAt: serverTimestamp()
+  }));
+  await b.commit();
+}
+
+/* ---------- Cảnh cáo & khiếu nại ---------- */
+/** Ghi cảnh cáo cho người vi phạm. strikesAfter: số lần vi phạm sau khi ghi (Admin tính sẵn). */
+export async function issueWarning(admin, targetUid, data, strikesAfter) {
+  const b = writeBatch(db);
+  const wref = doc(collection(db, "users", targetUid, "warnings"));
+  b.set(wref, {
+    rule: data.rule, reason: (data.reason || "").slice(0, 500), actionText: data.actionText || "", banDays: data.banDays || 0,
+    contentType: data.contentType || "", excerpt: (data.excerpt || "").slice(0, 600), projectName: data.projectName || "",
+    reportIds: data.reportIds || [], by: admin.email, createdAt: serverTimestamp(), seen: false,
+    appeal: "", appealStatus: "", revoked: false
+  });
+  b.update(doc(db, "users", targetUid), { strikes: strikesAfter });
+  await b.commit();
+  return wref.id;
+}
+export const watchMyWarnings = (uid, cb, onErr) => onSnapshot(collection(db, "users", uid, "warnings"),
+  (s) => cb(snapList(s).sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt))), onErr);
+export async function markWarningsSeen(uid, list) {
+  const b = writeBatch(db); let n = 0;
+  list.filter((w) => !w.seen).forEach((w) => { b.update(doc(db, "users", uid, "warnings", w.id), { seen: true }); n++; });
+  if (n) await b.commit();
+}
+export const appealWarning = (uid, wid, text) => updateDoc(doc(db, "users", uid, "warnings", wid), {
+  appeal: text.trim().slice(0, 1000), appealStatus: "PENDING", appealAt: serverTimestamp()
+});
+/** Admin: mọi cảnh cáo trong hệ thống (collection group). */
+export function watchAllWarnings(cb, onErr) {
+  return onSnapshot(collectionGroup(db, "warnings"), (s) => cb(s.docs.map((d) => ({ id: d.id, uid: d.ref.path.split("/")[1], ...d.data() }))
+    .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt))), onErr);
+}
+/** Admin: xử lý khiếu nại. accept → thu hồi cảnh cáo, giảm số lần vi phạm, mở khoá nếu đang bị khoá vì cảnh cáo này. */
+export async function decideAppeal(admin, w, accept, reply, strikesAfter, unban) {
+  const b = writeBatch(db);
+  b.update(doc(db, "users", w.uid, "warnings", w.id), {
+    appealStatus: accept ? "ACCEPTED" : "REJECTED", appealReply: (reply || "").slice(0, 500), appealBy: admin.email,
+    appealDecidedAt: serverTimestamp(), revoked: !!accept, seen: false
+  });
+  if (accept) {
+    const patch = { strikes: Math.max(0, strikesAfter) };
+    if (unban) Object.assign(patch, { banned: false, bannedReason: "", bannedAt: null, bannedBy: "", bannedUntil: null });
+    b.update(doc(db, "users", w.uid), patch);
+  }
+  await b.commit();
+}
+
+/* ---------- Kiểm duyệt nội dung (Admin) ---------- */
+/** Ẩn dự án khỏi trang công khai vì vi phạm; Trưởng nhóm không bật lại được cho đến khi Admin gỡ ẩn. */
+export async function adminHideProject(pid, reason) {
+  await updateDoc(doc(db, "projects", pid), { isPublic: false, hiddenByAdmin: true, hiddenReason: (reason || "").slice(0, 300) });
+  try { await deleteDoc(doc(db, "publicProjects", pid)); } catch (_) { /* chưa công khai */ }
+}
+export const adminUnhideProject = (pid) => updateDoc(doc(db, "projects", pid), { hiddenByAdmin: false, hiddenReason: "" });
+export async function getCommentDoc(pid, tid, cid) {
+  const s = await getDoc(doc(db, "projects", pid, "tasks", tid, "comments", cid));
+  return s.exists() ? { id: s.id, ...s.data() } : null;
+}
+/** Admin: đọc toàn bộ bình luận (collection group) để quét nội dung vi phạm. */
+export async function scanAllComments() {
+  const s = await getDocs(collectionGroup(db, "comments"));
+  return s.docs.map((d) => { const p = d.ref.path.split("/"); return { id: d.id, projectId: p[1], taskId: p[3], ...d.data() }; });
+}
 
 /* ---------- Quản trị: thông báo hệ thống ---------- */
 export function watchAnnouncements(cb, onErr) {

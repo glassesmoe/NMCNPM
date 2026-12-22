@@ -1,5 +1,7 @@
 /* Trang xem dự án công khai (không cần đăng nhập) */
 import { getPublicProject, PROJECT_STATUS, PRIORITY, fmtDate, todayISO } from "./data.js";
+import { currentUser } from "./auth.js";
+import { openReport, setReporter, confirmBox } from "./shell.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -62,6 +64,13 @@ function render(p) {
   const up = p.updatedAt && p.updatedAt.toDate ? p.updatedAt.toDate().toLocaleString("vi-VN") : "";
   $("#pvUpdated").textContent = up ? `Cập nhật lần cuối: ${up}` : "";
 
+  $("#pvReport").onclick = async () => {
+    const u = await currentUser();
+    if (!u) { if (await confirmBox("Cần đăng nhập", "Bạn cần đăng nhập để báo cáo vi phạm. Đăng nhập ngay?", "Đăng nhập")) location.href = "login.html?next=" + encodeURIComponent("public.html?id=" + PID); return; }
+    setReporter(u);
+    openReport({ type: "project", projectId: PID, projectName: p.name, targetUid: "", targetName: (p.leaderNames || [])[0] || "",
+      excerpt: [p.name, p.description || "", ...(p.tasks || []).slice(0, 5).map((t) => "• " + t.title)].join("\n") });
+  };
   $("#pvState").hidden = true;
   $("#pvView").hidden = false;
   paint($("#pvView"));

@@ -1,5 +1,7 @@
 /* Trang Đăng nhập / Đăng ký / Quên mật khẩu */
 import { isConfigured, login, register, resetPassword, currentUser, homeFor, errorText } from "./auth.js";
+import { ensureUserDoc, acceptTerms } from "./data.js";
+import { checkText, describeHits, TERMS_VERSION } from "./moderation.js";
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -94,13 +96,16 @@ $("#vRegister").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("#rName").value.trim(), email = $("#rEmail").value, p1 = $("#rPass").value, p2 = $("#rPass2").value;
   if (name.length < 2) return show("error", "Vui lòng nhập họ và tên.");
+  const bad = checkText(name).block;
+  if (bad.length) return show("error", `Tên hiển thị ${describeHits(bad)}. Vui lòng dùng tên phù hợp với Tiêu chuẩn cộng đồng.`);
   if (!EMAIL_RE.test(email.trim())) return show("error", "Email không hợp lệ.");
   if (p1.length < 8) return show("error", "Mật khẩu cần ít nhất 8 ký tự.");
   if (score(p1) < 2) return show("error", "Mật khẩu quá yếu – hãy thêm chữ hoa, chữ thường và số.");
   if (p1 !== p2) return show("error", "Mật khẩu nhập lại không khớp.");
-  if (!$("#rAgree").checked) return show("error", "Bạn cần đồng ý với điều khoản sử dụng.");
+  if (!$("#rAgree").checked) return show("error", "Bạn cần đồng ý với Điều khoản sử dụng & Tiêu chuẩn cộng đồng.");
   busy(e.target, async () => {
     const user = await register(name, email, p1);
+    try { await ensureUserDoc(user); await acceptTerms(user.uid, TERMS_VERSION); } catch (err) { console.warn("terms", err); }
     show("success", "Tạo tài khoản thành công! Đã gửi email xác minh tới " + user.email + ". Đang chuyển trang...");
     setTimeout(() => (location.href = nextPage(user)), 1200);
   });

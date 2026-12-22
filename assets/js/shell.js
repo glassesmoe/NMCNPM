@@ -3,7 +3,9 @@
    kiểm tra đăng nhập, dựng sidebar + topbar, danh sách dự án, lời mời.
    ========================================================= */
 import { currentUser, isConfigured, isAdmin, displayName, initials, logout } from "./auth.js";
-import { ensureUserDoc, getMyUserDoc, watchMyProjects, watchMyInvites, watchNotifications, watchAnnouncements, markRead, markAllRead, clearNotifications, ROLES, tsMillis } from "./data.js";
+import { ensureUserDoc, getMyUserDoc, watchMyProjects, watchMyInvites, watchNotifications, watchAnnouncements, markRead, markAllRead, clearNotifications, ROLES, tsMillis,
+  isBannedNow, acceptTerms, submitReport, watchMyWarnings, markWarningsSeen, appealWarning } from "./data.js";
+import { RULES, RULE, ruleLabel, TERMS_VERSION, checkText, describeHits } from "./moderation.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const icon = (n, cls) => `<span class="ic ${cls || ""}" data-icon="${n}"></span>`;
@@ -90,6 +92,7 @@ function renderSidebar(active, admin) {
       <div class="nav-projects" data-nav-projects><div class="nav-empty">Đang tải...</div></div>
     </nav>
     <div class="nav-foot">
+      <a href="terms.html" target="_blank" rel="noopener">${icon("book")}<span>Điều khoản & Tiêu chuẩn</span></a>
       <a href="index.html">${icon("help")}<span>Trang giới thiệu</span></a>
       <a href="login.html" data-logout>${icon("logout")}<span>Đăng xuất</span></a>
     </div>`;
@@ -120,6 +123,7 @@ function renderTopbar(user, admin, slot) {
         <hr>
         <a href="dashboard.html">${icon("home", "ic-sm")}Tổng quan</a>
         <a href="profile.html">${icon("user", "ic-sm")}Hồ sơ cá nhân</a>
+        <a href="profile.html#violations">${icon("octagon", "ic-sm")}Vi phạm & báo cáo</a>
         ${admin ? `<a href="admin.html">${icon("shield", "ic-sm")}Quản trị hệ thống</a>` : ""}
         <hr>
         <a href="login.html" data-logout>${icon("logout", "ic-sm")}Đăng xuất</a>
@@ -147,7 +151,13 @@ export async function initShell(opts = {}) {
   // Tài khoản bị khoá → chặn toàn bộ ứng dụng
   try {
     const me = await getMyUserDoc(user.uid);
-    if (me && me.banned) { showBanned(me); return new Promise(() => {}); }
+    if (isBannedNow(me)) { showBanned(me, user); return new Promise(() => {}); }
+    // Chưa đồng ý điều khoản phiên bản hiện tại → bắt buộc đồng ý trước khi dùng tiếp
+    if (me && me.termsVersion !== TERMS_VERSION && !(opts.skipTerms)) {
+      const ok = await termsGate(!!me.termsVersion);
+      if (!ok) { logout(); return new Promise(() => {}); }
+      try { await acceptTerms(user.uid, TERMS_VERSION); } catch (e) { console.warn("terms", e); }
+    }
   } catch (e) { console.warn("ban check", e); }
 
   const app = document.querySelector(".app");
@@ -223,6 +233,10 @@ export async function initShell(opts = {}) {
   // Thông báo hệ thống từ Admin (banner, ẩn được)
   watchAnnouncements((list) => renderAnnouncement(list), (e) => console.warn("announcements", e));
 
+  // Cảnh cáo vi phạm / kết quả khiếu nại chưa xem → hiện hộp thông báo
+  watchMyWarnings(user.uid, (list) => showWarnings(user, list), (e) => console.warn("warnings", e));
+  REPORTER = user;
+
   document.documentElement.classList.remove("auth-pending");
   return { user, admin };
 }
@@ -248,16 +262,162 @@ function renderAnnouncement(list) {
   };
 }
 
-function showBanned(me) {
+function showBanned(me, user) {
+  const until = me.bannedUntil && me.bannedUntil.toDate ? me.bannedUntil.toDate() : null;
   document.body.innerHTML = `<div class="banned-screen"><div class="banned-card">
     <span class="banned-ic">${icon("lock", "ic-lg")}</span>
     <h1>Tài khoản đã bị khoá</h1>
-    <p>Tài khoản <b>${esc(me.email)}</b> đã bị quản trị viên tạm khoá nên không thể sử dụng hệ thống.</p>
+    <p>Tài khoản <b>${esc(me.email)}</b> đã bị quản trị viên khoá ${until ? `<b>đến ${until.toLocaleString("vi-VN")}</b>` : "<b>vĩnh viễn</b>"} vì vi phạm
+      <a class="link" href="terms.html" target="_blank" rel="noopener">Điều khoản & Tiêu chuẩn cộng đồng</a>.</p>
     ${me.bannedReason ? `<div class="banned-reason"><small>Lý do</small>${esc(me.bannedReason)}</div>` : ""}
-    <p class="muted">Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quản trị viên hệ thống.</p>
+    <div id="banAppeal"></div>
     <button class="btn btn-primary" id="bannedOut">${icon("logout", "ic-sm")}Đăng xuất</button>
   </div></div>`;
+  document.documentElement.classList.remove("auth-pending");
   paint(document.body);
   document.getElementById("bannedOut").onclick = () => askLogout();
-  document.documentElement.classList.remove("auth-pending");
+  // Khiếu nại cảnh cáo gắn với lần khoá gần nhất
+  watchMyWarnings(user.uid, (list) => {
+    const w = list.find((x) => !x.revoked && (x.banDays || 0) !== 0) || list.find((x) => !x.revoked);
+    const box = document.getElementById("banAppeal");
+    if (!box) return;
+    if (!w) { box.innerHTML = `<p class="muted">Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quản trị viên hệ thống.</p>`; return; }
+    box.innerHTML = appealHtml(w);
+    paint(box); bindAppeal(box, user, w);
+  }, () => {});
+}
+
+/* ---------- Khiếu nại ---------- */
+const APPEAL_ST = { PENDING: ["Đang chờ xem xét", "pill-amber"], ACCEPTED: ["Đã chấp nhận – cảnh cáo được thu hồi", "pill-green"], REJECTED: ["Bị từ chối – giữ nguyên xử lý", "pill-red"] };
+export function appealHtml(w) {
+  if (w.appealStatus) {
+    const [t, c] = APPEAL_ST[w.appealStatus] || ["", "pill-gray"];
+    return `<div class="appeal-box"><div class="appeal-st">Khiếu nại: <span class="pill ${c}">${t}</span></div>
+      <p class="small-text"><b>Nội dung khiếu nại:</b> ${esc(w.appeal)}</p>${w.appealReply ? `<p class="small-text"><b>Phản hồi của quản trị viên:</b> ${esc(w.appealReply)}</p>` : ""}</div>`;
+  }
+  return `<div class="appeal-box"><label class="small-text" for="ap-${w.id}"><b>Khiếu nại quyết định này</b> (một lần cho mỗi cảnh cáo)</label>
+    <textarea id="ap-${w.id}" rows="3" maxlength="1000" placeholder="Trình bày lý do bạn cho rằng quyết định chưa đúng..."></textarea>
+    <button class="btn btn-sm btn-outline" data-appeal="${w.id}">${icon("send", "ic-sm")}Gửi khiếu nại</button></div>`;
+}
+export function bindAppeal(root, user, w) {
+  const b = root.querySelector(`[data-appeal="${w.id}"]`);
+  if (!b) return;
+  b.onclick = async () => {
+    const t = root.querySelector(`#ap-${w.id}`).value.trim();
+    if (t.length < 10) return toast("Vui lòng trình bày lý do khiếu nại (ít nhất 10 ký tự).", "alert");
+    b.disabled = true;
+    try { await appealWarning(user.uid, w.id, t); toast("Đã gửi khiếu nại. Quản trị viên sẽ xem xét và phản hồi.", "send"); }
+    catch (e) { b.disabled = false; toast("Không gửi được khiếu nại.", "alert"); }
+  };
+}
+
+/* ---------- Đồng ý điều khoản ---------- */
+function termsGate(updated) {
+  return new Promise((resolve) => {
+    const m = document.createElement("div");
+    m.className = "modal-backdrop open"; m.id = "termsModal";
+    m.innerHTML = `<div class="modal modal-wide terms-modal">
+      <h3>${updated ? "Điều khoản sử dụng đã được cập nhật" : "Điều khoản sử dụng & Tiêu chuẩn cộng đồng"}</h3>
+      <p class="sub">Để tiếp tục dùng TaskManager, bạn cần đọc và đồng ý với Điều khoản sử dụng (phiên bản ${TERMS_VERSION}). Tóm tắt các hành vi bị cấm:</p>
+      <ul class="terms-mini">${RULES.map((r) => `<li><b>${r.code}</b> ${esc(r.title)}</li>`).join("")}</ul>
+      <p class="hint">Vi phạm sẽ bị gỡ nội dung, cảnh cáo hoặc khoá tài khoản tuỳ mức độ. <a class="link" href="terms.html" target="_blank" rel="noopener">Đọc toàn văn điều khoản</a></p>
+      <label class="check"><input type="checkbox" id="termsChk"> Tôi đã đọc và đồng ý với Điều khoản sử dụng & Tiêu chuẩn cộng đồng</label>
+      <div class="modal-actions"><button class="btn btn-ghost" data-no>Đăng xuất</button><button class="btn btn-primary" data-yes disabled>Đồng ý và tiếp tục</button></div></div>`;
+    document.body.appendChild(m);
+    document.documentElement.classList.remove("auth-pending");
+    paint(m);
+    const yes = m.querySelector("[data-yes]");
+    m.querySelector("#termsChk").onchange = (e) => (yes.disabled = !e.target.checked);
+    yes.onclick = () => { m.remove(); resolve(true); };
+    m.querySelector("[data-no]").onclick = () => { m.remove(); resolve(false); };
+  });
+}
+
+/* ---------- Hộp thông báo cảnh cáo ---------- */
+let warnShown = new Set();
+function showWarnings(user, list) {
+  const fresh = list.filter((w) => !w.seen && !warnShown.has(w.id + (w.appealStatus || "")));
+  if (!fresh.length) return;
+  fresh.forEach((w) => warnShown.add(w.id + (w.appealStatus || "")));
+  let m = document.getElementById("warnModal");
+  if (!m) { m = document.createElement("div"); m.className = "modal-backdrop"; m.id = "warnModal"; document.body.appendChild(m); }
+  const items = fresh.map((w) => {
+    if (w.appealStatus === "ACCEPTED" || w.appealStatus === "REJECTED") {
+      const ok = w.appealStatus === "ACCEPTED";
+      return `<div class="warn-item ${ok ? "ok" : ""}"><b>${ok ? "Khiếu nại được chấp nhận" : "Khiếu nại bị từ chối"}</b> – cảnh cáo ${esc(ruleLabel(w.rule))}
+        ${ok ? "đã được thu hồi." : "được giữ nguyên."}${w.appealReply ? `<p>${esc(w.appealReply)}</p>` : ""}</div>`;
+    }
+    return `<div class="warn-item"><b>${esc(ruleLabel(w.rule))}</b> · ${esc(w.actionText || "Cảnh cáo")}
+      ${w.excerpt ? `<blockquote>${esc(w.excerpt)}</blockquote>` : ""}${w.reason ? `<p>${esc(w.reason)}</p>` : ""}<small class="muted">${esc(w.projectName || "")} ${timeAgo(w.createdAt)}</small></div>`;
+  }).join("");
+  m.innerHTML = `<div class="modal"><h3 class="warn-title">${icon("octagon")}Thông báo từ quản trị viên</h3>
+    <p class="sub">Nội dung hoặc tài khoản của bạn đã được xem xét theo <a class="link" href="terms.html" target="_blank" rel="noopener">Tiêu chuẩn cộng đồng</a>.</p>
+    ${items}<p class="hint">Vi phạm nhiều lần sẽ dẫn đến khoá tài khoản. Nếu cho rằng quyết định chưa đúng, bạn có thể khiếu nại trong <b>Hồ sơ → Vi phạm & báo cáo</b>.</p>
+    <div class="modal-actions"><a class="btn btn-ghost" href="profile.html#violations">Xem chi tiết / khiếu nại</a><button class="btn btn-primary" data-yes>Tôi đã hiểu</button></div></div>`;
+  paint(m);
+  m.classList.add("open");
+  m.querySelector("[data-yes]").onclick = () => { m.classList.remove("open"); markWarningsSeen(user.uid, fresh).catch(() => {}); };
+}
+
+/* ---------- Báo cáo vi phạm (dùng chung) ----------
+   target: { type: comment|project|user, projectId, projectName, taskId, taskTitle, commentId, targetUid, targetName, excerpt, files } */
+let REPORTER = null;
+export function setReporter(u) { REPORTER = u; }
+export function openReport(target) {
+  if (!REPORTER) { location.href = "login.html?next=" + encodeURIComponent(location.pathname.split("/").pop() + location.search); return; }
+  let m = document.getElementById("reportModal");
+  if (!m) { m = document.createElement("div"); m.className = "modal-backdrop"; m.id = "reportModal"; document.body.appendChild(m); }
+  const what = { comment: "bình luận", project: "dự án", user: "tài khoản" }[target.type];
+  m.innerHTML = `<form class="modal modal-wide"><h3>Báo cáo vi phạm</h3>
+    <p class="sub">Báo cáo ${what} <b>${esc(target.type === "project" ? target.projectName : target.targetName)}</b> cho quản trị viên. Người bị báo cáo sẽ không biết ai đã báo cáo.</p>
+    ${target.excerpt ? `<blockquote class="rp-quote">${esc(target.excerpt.slice(0, 300))}</blockquote>` : ""}
+    <div class="field"><label>Nội dung này vi phạm tiêu chuẩn nào? *</label><div class="rp-rules">
+      ${RULES.map((r) => `<label class="rp-rule"><input type="radio" name="rpRule" value="${r.code}"><span><b>${r.code} · ${esc(r.title)}</b><small>${esc(r.desc)}</small></span></label>`).join("")}
+    </div></div>
+    <div class="field"><label for="rpDetail">Mô tả thêm (không bắt buộc)</label><textarea id="rpDetail" rows="2" maxlength="500" placeholder="VD: người này gửi tin quảng cáo nhiều lần trong dự án..."></textarea></div>
+    <p class="hint">Báo cáo sai sự thật nhiều lần cũng là vi phạm (TC9). <a class="link" href="terms.html" target="_blank" rel="noopener">Xem tiêu chuẩn cộng đồng</a></p>
+    <div class="modal-actions"><button type="button" class="btn btn-ghost" data-no>Huỷ</button><button type="submit" class="btn btn-danger">${icon("flag", "ic-sm")}Gửi báo cáo</button></div></form>`;
+  paint(m);
+  m.classList.add("open");
+  const close = () => m.classList.remove("open");
+  m.querySelector("[data-no]").onclick = close;
+  m.onclick = (e) => { if (e.target === m) close(); };
+  m.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const r = m.querySelector("[name=rpRule]:checked");
+    if (!r) return toast("Hãy chọn tiêu chuẩn bị vi phạm.", "alert");
+    const btn = m.querySelector("[type=submit]"); btn.disabled = true;
+    try {
+      await submitReport(REPORTER, { ...target, rule: r.value, detail: m.querySelector("#rpDetail").value });
+      close(); toast("Đã gửi báo cáo. Cảm ơn bạn đã giúp cộng đồng an toàn hơn!", "flag");
+    } catch (err) { btn.disabled = false; toast(err && err.code === "permission-denied" ? "Không gửi được báo cáo này." : "Có lỗi khi gửi báo cáo.", "alert"); }
+  };
+}
+
+/**
+ * Kiểm tra nội dung trước khi đăng theo tiêu chuẩn cộng đồng.
+ * Trả về { ok, flags }: ok=false → không đăng. flags: các dấu hiệu nghi vấn người dùng vẫn chọn đăng (để gửi báo cáo tự động).
+ */
+export async function screenText(text, what = "nội dung") {
+  const r = checkText(text);
+  if (r.block.length) {
+    await infoBox("Không thể đăng " + what, `Nội dung ${describeHits(r.block)}. Vui lòng sửa lại theo Tiêu chuẩn cộng đồng.`);
+    return { ok: false, flags: [] };
+  }
+  if (r.flag.length) {
+    const go = await confirmBox("Kiểm tra lại nội dung", `Nội dung ${describeHits(r.flag)}. Nếu vẫn đăng, nội dung sẽ được gửi cho quản trị viên xem xét. Bạn có muốn đăng không?`, "Vẫn đăng");
+    return { ok: go, flags: go ? r.flag : [] };
+  }
+  return { ok: true, flags: [] };
+}
+/** Gửi báo cáo tự động (do bộ lọc gắn cờ) – chính người đăng là người gửi. */
+export function autoFlag(user, target, flags) {
+  if (!flags || !flags.length) return;
+  submitReport(user, { ...target, targetUid: user.uid, targetName: displayName(user), rule: flags[0].code, detail: "Bộ lọc tự động: " + describeHits(flags), auto: true }).catch((e) => console.warn("autoflag", e));
+}
+async function infoBox(title, message) {
+  const p = confirmBox(title, message, "Đã hiểu");
+  const m = document.getElementById("confirmModal"), no = m.querySelector("[data-no]");
+  no.hidden = true; m.querySelector("[data-yes]").focus();
+  await p; no.hidden = false;
 }

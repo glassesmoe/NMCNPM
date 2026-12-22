@@ -13,8 +13,9 @@ Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authenticat
 | Tổng quan | `dashboard.html` | Dự án của tôi (kèm vai trò từng dự án), lời mời, công việc được giao, tạo dự án |
 | Dự án | `project.html?id=…` | Kanban · Danh sách · Lịch · Thành viên · Báo cáo · Hoạt động · Cài đặt – **giao diện thay đổi theo vai trò của bạn trong dự án** |
 | Dự án công khai | `public.html?id=…` | Khách vãng lai xem tiến độ & bảng công việc (chỉ đọc) của dự án được bật công khai |
-| Hồ sơ | `profile.html` | Đổi tên hiển thị, đổi mật khẩu, gửi lại email xác minh, thống kê vai trò |
-| Quản trị | `admin.html` | Thống kê; khoá / mở khoá tài khoản vi phạm; xoá dự án; thông báo hệ thống; nhật ký hệ thống; ma trận phân quyền; xuất CSV (chỉ `ADMIN_EMAILS`) |
+| Hồ sơ | `profile.html` | Đổi tên hiển thị, đổi mật khẩu, gửi lại email xác minh, thống kê vai trò; Vi phạm & cảnh cáo (khiếu nại), báo cáo đã gửi |
+| Điều khoản | `terms.html` | Điều khoản sử dụng & Tiêu chuẩn cộng đồng (TC1–TC9), kiểm duyệt, báo cáo, mức xử lý, khiếu nại |
+| Quản trị | `admin.html` | Thống kê; Vi phạm & Kiểm duyệt (báo cáo, khiếu nại, quét nội dung); khoá / mở khoá tài khoản vi phạm; xoá dự án; thông báo hệ thống; nhật ký hệ thống; ma trận phân quyền; xuất CSV (chỉ `ADMIN_EMAILS`) |
 
 ## Phân quyền
 
@@ -51,6 +52,11 @@ Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authenticat
 - **Xoá thành viên / Rời dự án**: Trưởng nhóm bấm "Xoá khỏi dự án" trong tab Thành viên; ai cũng có nút "Rời dự án" ở đầu trang dự án. Các công việc đang giao cho người đó tự chuyển về "Chưa giao"; người bị xoá nhận thông báo, các trưởng nhóm nhận thông báo khi có người rời dự án. Trưởng nhóm duy nhất phải chuyển quyền trước khi rời.
 - **Dự án đã đóng**: khi Trưởng nhóm chuyển trạng thái sang "Đã đóng", công việc và bình luận chuyển sang chỉ xem (chặn cả ở giao diện và Security Rules); mở lại bằng cách đổi trạng thái trong tab Cài đặt.
 - **Quản trị tài khoản**: Admin khoá tài khoản vi phạm (kèm lý do) → người bị khoá thấy màn hình "Tài khoản đã bị khoá" và bị chặn đọc/ghi dữ liệu ở Security Rules; mở khoá lại được. Mọi thao tác quản trị ghi vào Nhật ký hệ thống.
+- **Điều khoản & Tiêu chuẩn cộng đồng** (`terms.html`, dữ liệu quy tắc ở `assets/js/moderation.js`): 9 tiêu chuẩn TC1–TC9 (spam, quấy rối, khiêu dâm/bạo lực, lộ thông tin cá nhân, mạo danh/lừa đảo, mã độc/link nguy hiểm, bản quyền/gian lận, trái pháp luật, lạm dụng hệ thống) kèm mức độ. Đăng ký phải tích đồng ý; khi điều khoản đổi phiên bản, người dùng cũ phải đồng ý lại mới vào được ứng dụng.
+- **Bộ lọc nội dung tự động**: khi đăng bình luận, tên/mô tả dự án, công việc, giai đoạn, tên hiển thị – chặn từ ngữ thô tục và link tải tệp chạy (.exe, .apk…); cảnh báo số điện thoại, CCCD/số thẻ, mật khẩu/OTP, link rút gọn, quảng cáo/cờ bạc, nội dung lặp. Người dùng vẫn đăng nội dung bị cảnh báo thì hệ thống tự gửi báo cáo cho Admin.
+- **Báo cáo vi phạm**: nút cờ trên bình luận của người khác, nút báo cáo cạnh thành viên, nút "Báo cáo dự án" trên trang công khai; người báo cáo được ẩn danh với người bị báo cáo và theo dõi trạng thái trong Hồ sơ.
+- **Kiểm duyệt (Admin)**: tab "Vi phạm & Kiểm duyệt" gom báo cáo theo nội dung, sắp theo mức độ; Admin kết luận theo tiêu chuẩn → gỡ bình luận / ẩn dự án khỏi trang công khai, ghi cảnh cáo, khoá 3/7/30 ngày hoặc vĩnh viễn (hệ thống đề xuất theo thang xử lý), hoặc đánh dấu "Không vi phạm". Nút "Quét nội dung" rà toàn bộ bình luận, dự án, công việc, tên người dùng bằng bộ lọc.
+- **Cảnh cáo & khiếu nại**: người vi phạm nhận hộp thông báo cảnh cáo; mỗi cảnh cáo được khiếu nại một lần (kể cả khi đang bị khoá); Admin chấp nhận (thu hồi cảnh cáo, mở khoá) hoặc từ chối kèm phản hồi. Khoá có thời hạn tự hết khi đến ngày.
 - **Thông báo hệ thống**: Admin gửi banner (Thông tin / Cảnh báo / Khẩn cấp) hiện cho mọi người dùng.
 - **Dự án công khai**: Trưởng nhóm bật trong Cài đặt → dự án xuất hiện ở trang chủ cho khách vãng lai. Chỉ một bản tóm tắt (`publicProjects`) được công khai, không lộ email, bình luận, lời mời.
 - **Ràng buộc thời gian**: hạn chót dự án phải sau hôm nay khi tạo; hạn chót công việc và giai đoạn không vượt hạn chót dự án; khi sửa hạn chót dự án không được sớm hơn công việc có hạn muộn nhất.
@@ -58,11 +64,17 @@ Web app chạy trên GitHub Pages (HTML/CSS/JS thuần) + **Firebase Authenticat
 ## Cơ sở dữ liệu (Cloud Firestore)
 
 ```
-users/{uid}                    name, email, emailLower, createdAt, lastLoginAt, banned, bannedReason, bannedAt, bannedBy
+users/{uid}                    name, email, emailLower, createdAt, lastLoginAt, termsVersion, termsAcceptedAt,
+                               banned, bannedReason, bannedAt, bannedBy, bannedUntil, strikes
+users/{uid}/warnings/{id}      rule, reason, actionText, banDays, contentType, excerpt, projectName, reportIds, by, createdAt,
+                               seen, appeal, appealStatus (PENDING|ACCEPTED|REJECTED), appealReply, revoked
+reports/{id}                   type (comment|project|user), targetKey, projectId, taskId, commentId, targetUid, targetName,
+                               excerpt, files, rule (TC1..TC9), detail, reporterUid, auto, byAdmin, status (OPEN|RESOLVED|DISMISSED),
+                               actionText, note, resolvedBy, resolvedAt
 projects/{projectId}           name, description, startDate, endDate, status (ACTIVE|PAUSED|CLOSED),
                                createdBy, createdAt,
                                members { uid: LEADER|MEMBER|VIEWER }, memberIds [uid],
-                               pendingInvites { email: role }, phases [{id, name, due}], isPublic
+                               pendingInvites { email: role }, phases [{id, name, due}], isPublic, hiddenByAdmin, hiddenReason
 projects/{projectId}/tasks/{taskId}
                                title, description, status (todo|progress|review|done), phaseId,
                                priority (high|mid|low), due, assigneeUid, createdBy, createdAt, updatedAt, updatedBy

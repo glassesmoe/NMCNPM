@@ -35,6 +35,7 @@
     <div class="tabs-row">
       <div class="tabs" role="tablist">
         <button class="tab active" data-tab="aOverview">Tổng quan</button>
+        <button class="tab" data-tab="aModTab">Vi phạm & Kiểm duyệt <span class="count" id="modCount" hidden>0</span></button>
         <button class="tab" data-tab="aUsersTab">Người dùng</button>
         <button class="tab" data-tab="aProjectsTab">Dự án</button>
         <button class="tab" data-tab="aAnnTab">Thông báo hệ thống</button>
@@ -59,6 +60,7 @@
         <div class="card-head"><h2>Quản trị nhanh</h2></div>
         <div class="card-body">
           <div class="quick cols-4">
+            <button class="qa" data-goto="aModTab"><span class="qa-icon"><span class="ic" data-icon="octagon"></span></span><span><b>Vi phạm & Kiểm duyệt</b><small>Xử lý báo cáo, khiếu nại, quét nội dung.</small></span></button>
             <button class="qa" data-goto="aUsersTab"><span class="qa-icon"><span class="ic" data-icon="user-x"></span></span><span><b>Tài khoản vi phạm</b><small>Khoá / mở khoá tài khoản người dùng.</small></span></button>
             <button class="qa" data-goto="aAnnTab"><span class="qa-icon"><span class="ic" data-icon="bell"></span></span><span><b>Tạo thông báo</b><small>Gửi thông báo đến toàn bộ người dùng.</small></span></button>
             <button class="qa" data-goto="aProjectsTab"><span class="qa-icon"><span class="ic" data-icon="folder"></span></span><span><b>Quản lý dự án</b><small>Xem, xoá dự án vi phạm.</small></span></button>
@@ -72,6 +74,25 @@
       </section>
     </section>
 
+    <!-- Vi phạm & Kiểm duyệt -->
+    <section class="tab-panel" id="aModTab">
+      <div class="card">
+        <div class="card-head">
+          <h2>Vi phạm & Kiểm duyệt</h2>
+          <div class="toolbar">
+            <div class="chips" id="modFilter">
+              <button class="chip active" data-f="open">Chờ xử lý <b id="fOpen">0</b></button>
+              <button class="chip" data-f="appeal">Khiếu nại <b id="fAppeal">0</b></button>
+              <button class="chip" data-f="done">Đã xử lý <b id="fDone">0</b></button>
+              <button class="chip" data-f="scan">Quét nội dung</button>
+            </div>
+            <a class="btn btn-ghost btn-sm" href="terms.html" target="_blank" rel="noopener"><span class="ic ic-sm" data-icon="book"></span>Điều khoản</a>
+          </div>
+        </div>
+        <div class="mod-list" id="modList"><div class="empty">Đang tải...</div></div>
+      </div>
+    </section>
+
     <!-- Người dùng -->
     <section class="tab-panel" id="aUsersTab">
       <div class="card">
@@ -83,8 +104,8 @@
           </div>
         </div>
         <div style="overflow-x:auto"><table class="table">
-          <thead><tr><th>Người dùng</th><th>Vai trò hệ thống</th><th>Dự án</th><th>Tham gia</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
-          <tbody id="uList"><tr><td colspan="7" class="empty">Đang tải...</td></tr></tbody>
+          <thead><tr><th>Người dùng</th><th>Vai trò hệ thống</th><th>Dự án</th><th>Vi phạm</th><th>Tham gia</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
+          <tbody id="uList"><tr><td colspan="8" class="empty">Đang tải...</td></tr></tbody>
         </table></div>
       </div>
     </section>
@@ -150,6 +171,8 @@
             <tr><td>Mời thành viên, đổi vai trò, xoá thành viên</td><td></td><td></td><td></td><td>✓</td><td></td></tr>
             <tr><td>Báo cáo dự án, xuất CSV</td><td></td><td></td><td></td><td>✓</td><td>✓</td></tr>
             <tr><td>Công khai / sửa / xoá dự án</td><td></td><td></td><td></td><td>✓</td><td>✓ (xoá)</td></tr>
+            <tr><td>Báo cáo vi phạm, khiếu nại cảnh cáo</td><td></td><td>✓</td><td>✓</td><td>✓</td><td></td></tr>
+            <tr><td>Xử lý báo cáo, cảnh cáo, kiểm duyệt nội dung</td><td></td><td></td><td></td><td></td><td>✓</td></tr>
             <tr><td>Khoá / mở khoá tài khoản</td><td></td><td></td><td></td><td></td><td>✓</td></tr>
             <tr><td>Thông báo hệ thống, nhật ký hệ thống</td><td></td><td></td><td></td><td></td><td>✓</td></tr>
           </tbody>
@@ -165,20 +188,50 @@
   <form class="modal" id="banForm">
     <h3>Khoá tài khoản</h3>
     <p class="sub" id="banSub"></p>
-    <div class="field"><label for="banReason">Lý do khoá *</label>
-      <select id="banPreset">
-        <option value="">— Chọn lý do —</option>
-        <option>Spam / gửi nội dung rác</option>
-        <option>Nội dung không phù hợp</option>
-        <option>Mạo danh người khác</option>
-        <option>Vi phạm điều khoản sử dụng</option>
-      </select>
+    <div class="field"><label for="banPreset">Tiêu chuẩn bị vi phạm *</label>
+      <select id="banPreset"><option value="">— Chọn tiêu chuẩn —</option></select>
     </div>
-    <div class="field"><input id="banReason" maxlength="200" placeholder="Hoặc nhập lý do khác..."></div>
-    <p class="hint">Người dùng bị khoá sẽ không truy cập được dự án nào cho đến khi được mở khoá.</p>
+    <div class="field"><label for="banReason">Lý do cụ thể *</label><input id="banReason" maxlength="200" placeholder="VD: gửi link quảng cáo trong nhiều dự án"></div>
+    <div class="field"><label for="banDays">Thời hạn khoá</label><select id="banDays"></select></div>
+    <p class="hint">Người dùng bị khoá sẽ không truy cập được dự án nào cho đến khi hết hạn hoặc được mở khoá.</p>
     <div class="modal-actions">
       <button type="button" class="btn btn-ghost" data-close>Huỷ</button>
       <button type="submit" class="btn btn-danger">Khoá tài khoản</button>
+    </div>
+  </form>
+</div>
+
+<!-- Xử lý vi phạm -->
+<div class="modal-backdrop" id="modModal">
+  <form class="modal modal-wide" id="modForm">
+    <h3>Xử lý báo cáo vi phạm</h3>
+    <div id="modTarget"></div>
+    <div class="grid-2 tight">
+      <div class="field"><label for="modRule">Kết luận vi phạm tiêu chuẩn</label><select id="modRule"></select></div>
+      <div class="field"><label for="modBan">Khoá tài khoản</label><select id="modBan"></select></div>
+    </div>
+    <label class="check" id="modRemoveWrap"><input type="checkbox" id="modRemove" checked> <span id="modRemoveTxt">Gỡ nội dung vi phạm</span></label>
+    <label class="check"><input type="checkbox" id="modWarn" checked> <span>Ghi cảnh cáo cho người vi phạm <small class="muted" id="modStrikeTxt"></small></span></label>
+    <p class="hint" id="modSuggest"></p>
+    <div class="field"><label for="modNote">Lý do / ghi chú gửi người vi phạm</label><textarea id="modNote" rows="2" maxlength="500" placeholder="VD: Bình luận xúc phạm thành viên khác trong nhóm."></textarea></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Huỷ</button>
+      <button type="button" class="btn btn-outline" id="modDismiss">Không vi phạm</button>
+      <button type="submit" class="btn btn-danger" id="modApply">Xử lý vi phạm</button>
+    </div>
+  </form>
+</div>
+
+<!-- Quyết định khiếu nại -->
+<div class="modal-backdrop" id="appealModal">
+  <form class="modal" id="appealForm">
+    <h3>Xử lý khiếu nại</h3>
+    <div id="apTarget"></div>
+    <div class="field"><label for="apReply">Phản hồi gửi người khiếu nại</label><textarea id="apReply" rows="3" maxlength="500" placeholder="Giải thích quyết định..."></textarea></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Huỷ</button>
+      <button type="button" class="btn btn-outline" id="apReject">Từ chối – giữ nguyên</button>
+      <button type="submit" class="btn btn-primary" id="apAccept">Chấp nhận – thu hồi cảnh cáo</button>
     </div>
   </form>
 </div>

@@ -15,7 +15,9 @@ service cloud.firestore {
 
     // Tài khoản bị Admin khoá thì không đọc / ghi được dữ liệu dự án
     function userPath()  { return /databases/$(database)/documents/users/$(uid()); }
-    function notBanned() { return !exists(userPath()) || get(userPath()).data.get('banned', false) != true; }
+    // Khoá có thời hạn (bannedUntil) tự hết hiệu lực khi qua thời điểm mở khoá
+    function banOver(u)  { return u.get('banned', false) != true || (u.get('bannedUntil', null) is timestamp && u.bannedUntil < request.time); }
+    function notBanned() { return !exists(userPath()) || banOver(get(userPath()).data); }
     function active()    { return signedIn() && notBanned(); }
 
     function projectData(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
@@ -65,15 +67,33 @@ service cloud.firestore {
 
     // ---------- Người dùng ----------
     // Người dùng không tự sửa được trạng thái khoá; chỉ Admin khoá / mở khoá người khác
+    // Trường do Admin quản lý: trạng thái khoá và số cảnh cáo (strikes)
+    function modFields() { return ['banned', 'bannedReason', 'bannedAt', 'bannedBy', 'bannedUntil', 'strikes']; }
     match /users/{userId} {
       allow read: if signedIn();
       allow create: if signedIn() && uid() == userId && request.resource.data.emailLower == myEmail()
-        && !request.resource.data.keys().hasAny(['banned', 'bannedReason', 'bannedAt', 'bannedBy']);
+        && !request.resource.data.keys().hasAny(modFields());
       allow update: if signedIn() && (
         (uid() == userId && request.resource.data.emailLower == myEmail()
-          && !changed().hasAny(['banned', 'bannedReason', 'bannedAt', 'bannedBy']))
-        || (isAdmin() && userId != uid() && changed().hasOnly(['banned', 'bannedReason', 'bannedAt', 'bannedBy'])));
+          && !changed().hasAny(modFields()))
+        || (isAdmin() && userId != uid() && changed().hasOnly(modFields())));
       allow delete: if isAdmin();
+
+      // ---------- Cảnh cáo vi phạm ----------
+      // Admin ghi cảnh cáo; người dùng (kể cả đang bị khoá) đọc, đánh dấu đã xem và khiếu nại 1 lần
+      match /warnings/{wid} {
+        allow read: if signedIn() && (uid() == userId || isAdmin());
+        allow create, delete: if isAdmin();
+        allow update: if isAdmin() || (signedIn() && uid() == userId && (
+          (changed().hasOnly(['seen']) && request.resource.data.seen == true)
+          || (changed().hasOnly(['appeal', 'appealStatus', 'appealAt'])
+            && resource.data.get('appealStatus', '') == ''
+            && resource.data.get('revoked', false) != true
+            && request.resource.data.appealStatus == 'PENDING'
+            && request.resource.data.appeal is string
+            && request.resource.data.appeal.size() >= 10
+            && request.resource.data.appeal.size() <= 1000)));
+      }
     }
 
     // ---------- Dự án ----------
@@ -91,8 +111,13 @@ service cloud.firestore {
 
       allow update: if active() && validMembers() && (
         // 1) LEADER sửa thông tin, đổi vai trò, mời / xoá thành viên
+        //    (không tự gỡ được dấu "bị Admin ẩn", không bật công khai khi đang bị ẩn)
         (resource.data.members.get(uid(), '') == 'LEADER'
-          && request.resource.data.createdBy == resource.data.createdBy)
+          && request.resource.data.createdBy == resource.data.createdBy
+          && !changed().hasAny(['hiddenByAdmin', 'hiddenReason'])
+          && !(request.resource.data.get('hiddenByAdmin', false) == true && request.resource.data.get('isPublic', false) == true))
+        // 5) Admin kiểm duyệt: ẩn / gỡ ẩn dự án khỏi trang công khai
+        || (isAdmin() && changed().hasOnly(['isPublic', 'hiddenByAdmin', 'hiddenReason']))
         // 2) Người được mời chấp nhận lời mời: chỉ thêm chính mình với đúng vai trò được mời
         || (hasInvite(pid)
           && changed().hasOnly(['members', 'memberIds', 'pendingInvites'])
@@ -157,8 +182,8 @@ service cloud.firestore {
             && (request.resource.data.text.size() > 0 || request.resource.data.links.size() > 0
               || request.resource.data.get('files', []).size() > 0);
           // Gỡ bớt tệp khỏi bình luận (chỉ được giảm danh sách files)
-          allow update: if active() && notClosed(pid)
-            && (resource.data.authorUid == uid() || roleOf(pid) == 'LEADER')
+          allow update: if active()
+            && ((notClosed(pid) && (resource.data.authorUid == uid() || roleOf(pid) == 'LEADER')) || isAdmin())
             && changed().hasOnly(['files'])
             && request.resource.data.files is list
             && request.resource.data.files.size() < resource.data.get('files', []).size();
@@ -225,9 +250,32 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if active()
         && roleOf(pid) in ['LEADER', 'MEMBER']
-        && projectData(pid).get('isPublic', false) == true;
+        && projectData(pid).get('isPublic', false) == true
+        && projectData(pid).get('hiddenByAdmin', false) != true;
       allow delete: if active() && (isAdmin() || roleOf(pid) == 'LEADER');
     }
+
+    // ---------- Báo cáo vi phạm tiêu chuẩn cộng đồng ----------
+    // Người dùng gửi báo cáo (không báo cáo chính mình); bộ lọc tự động gửi báo cáo với auto = true
+    // về nội dung của chính người đăng. Chỉ Admin đọc tất cả và xử lý.
+    match /reports/{rid} {
+      allow read: if isAdmin() || (signedIn() && resource.data.reporterUid == uid());
+      allow create: if active()
+        && request.resource.data.reporterUid == uid()
+        && request.resource.data.status == 'OPEN'
+        && request.resource.data.type in ['comment', 'project', 'user']
+        && request.resource.data.rule in ['TC1', 'TC2', 'TC3', 'TC4', 'TC5', 'TC6', 'TC7', 'TC8', 'TC9']
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 500
+        && request.resource.data.excerpt is string && request.resource.data.excerpt.size() <= 600
+        && ((request.resource.data.auto == true && request.resource.data.targetUid == uid())
+          || (request.resource.data.auto == false && request.resource.data.targetUid != uid()))
+        && (request.resource.data.byAdmin != true || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------- Truy vấn toàn hệ thống cho Admin (quét nội dung, khiếu nại) ----------
+    match /{path=**}/comments/{cid} { allow read: if isAdmin(); }
+    match /{path=**}/warnings/{wid} { allow read: if isAdmin(); }
 
     // ---------- Lời mời ----------
     // id = <projectId>_<email>

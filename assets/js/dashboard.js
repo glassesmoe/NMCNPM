@@ -1,5 +1,5 @@
 /* Trang Tổng quan: dự án của tôi, lời mời, công việc được giao */
-import { initShell, esc, icon, paint, toast, rolePill, coverFor, avatar } from "./shell.js";
+import { initShell, esc, icon, paint, toast, rolePill, coverFor, avatar, screenText, autoFlag } from "./shell.js";
 import { displayName } from "./auth.js";
 import {
   watchTasks, createProject, respondInvite, getUsers, notify, logActivity, ROLES, STATUS, PRIORITY, PROJECT_STATUS,
@@ -178,12 +178,15 @@ $("#projectForm").addEventListener("submit", async (e) => {
   const err = deadlineError();
   showDeadlineError(err);
   if (err) return $("#pEnd").focus();
+  const scr = await screenText(name + "\n" + $("#pDesc").value, "dự án");
+  if (!scr.ok) return;
   const s = $("#pStart").value, en = $("#pEnd").value;
   const btn = e.target.querySelector("[type=submit]");
   btn.disabled = true; btn.textContent = "Đang tạo...";
   try {
     const id = await createProject(ME, { name, description: $("#pDesc").value, startDate: s, endDate: en });
     toast("Đã tạo dự án mới", "folder-plus");
+    if (scr.flags.length) await new Promise((r) => { autoFlag(ME, { type: "project", projectId: id, projectName: name, excerpt: name + "\n" + $("#pDesc").value.trim() }, scr.flags); setTimeout(r, 600); });
     location.href = "project.html?id=" + encodeURIComponent(id);
   } catch (err2) {
     toast(err2 && err2.code === "permission-denied" ? "Không tạo được dự án: hạn chót phải sau ngày hôm nay." : dbError(err2), "alert");

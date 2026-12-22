@@ -2,7 +2,7 @@
    Trang Dự án: Kanban · Danh sách · Lịch · Thành viên · Báo cáo · Hoạt động · Cài đặt
    Quyền hiển thị theo vai trò của người đang xem trong dự án.
    ========================================================= */
-import { initShell, esc, icon, paint, toast, rolePill, coverFor, avatar, confirmBox, timeAgo } from "./shell.js";
+import { initShell, esc, icon, paint, toast, rolePill, coverFor, avatar, confirmBox, timeAgo, openReport, screenText, autoFlag } from "./shell.js";
 import {
   watchProject, watchTasks, createTask, updateTask, deleteTask, getUsers,
   inviteMember, cancelInvite, findUserByEmail, changeRole, removeMember, leaveProject, updateProjectInfo, deleteProject,
@@ -321,7 +321,7 @@ function linkHost(url) { try { return new URL(url).hostname.replace(/^www\./, ""
 let lastComments = [];
 let selecting = false;
 const selected = new Set();           // khoá "commentId|fileId"
-const canDelComment = (c) => !isClosed() && (c.authorUid === ME.uid || isLeader());
+const canDelComment = (c) => (!isClosed() && (c.authorUid === ME.uid || isLeader())) || (ADMIN && !myRole);
 function deletableFiles() {
   return lastComments.filter(canDelComment).flatMap((c) => (c.files || []).map((f) => ({ c, f, key: `${c.id}|${f.id}` })));
 }
@@ -338,6 +338,11 @@ function setSelecting(on) {
   if (!selecting) selected.clear();
   $("#cmSelBar").hidden = !selecting;
   renderComments(lastComments);
+}
+function commentTarget(c) {
+  const ex = [c.text || "", ...(c.links || []).map((l) => (l.name ? l.name + " – " : "") + l.url)].filter(Boolean).join("\n");
+  return { type: "comment", projectId: PID, projectName: project.name, taskId: editing.id, taskTitle: editing.title, commentId: c.id,
+    targetUid: c.authorUid, targetName: c.authorName, excerpt: ex, files: (c.files || []).map((f) => f.name) };
 }
 function renderComments(list) {
   lastComments = list;
@@ -359,6 +364,7 @@ function renderComments(list) {
     }).join("");
     return `<div class="cm ${mine ? "mine" : ""}">${avatar({ uid: c.authorUid, name: c.authorName })}
       <div class="cm-bubble"><div class="cm-meta"><b>${esc(c.authorName)}</b> ${rolePill(project.members[c.authorUid])}<small>${timeAgo(c.createdAt)}</small>
+      ${!mine && !ADMIN && !selecting ? `<button type="button" class="cm-del cm-flag" data-flag="${c.id}" title="Báo cáo vi phạm">${icon("flag", "ic-xs")}</button>` : ""}
       ${canDel && !selecting ? `<button type="button" class="cm-del" data-del="${c.id}" title="Xoá bình luận">${icon("trash", "ic-xs")}</button>` : ""}</div>
       ${c.text ? `<p>${esc(c.text).replace(/\n/g, "<br>")}</p>` : ""}${links}${files}</div></div>`;
   }).join("") || `<div class="cm-empty">Chưa có bình luận. Hãy trao đổi hoặc đính kèm tài liệu (Word, Excel, PDF...) cho công việc này.</div>`;
@@ -370,6 +376,10 @@ function renderComments(list) {
     const nf = (c.files || []).length;
     if (!(await confirmBox("Xoá bình luận?", `Bình luận${nf ? ` và ${nf} tệp đính kèm` : ""} sẽ bị xoá vĩnh viễn.`, "Xoá", true))) return;
     try { await deleteComment(PID, editing.id, c.id, c.files || []); toast("Đã xoá bình luận", "trash"); } catch (e) { toast(dbError(e), "alert"); }
+  }));
+  $$("#cmList [data-flag]").forEach((b) => b.addEventListener("click", () => {
+    const c = list.find((x) => x.id === b.dataset.flag);
+    if (c) openReport(commentTarget(c));
   }));
   $$("#cmList [data-delfile]").forEach((b) => b.addEventListener("click", async () => {
     const { c, f } = find(b.dataset.delfile);
@@ -463,6 +473,8 @@ async function sendComment() {
     links.push({ url, name: name.slice(0, 80) });
   }
   if (!text && !links.length && !pendingFiles.length) return $("#cmText").focus();
+  const scr = await screenText([text, url, name, ...pendingFiles.map((f) => f.name)].filter(Boolean).join("\n"), "bình luận");
+  if (!scr.ok) return;
   const btn = $("#cmSend"), label = btn.innerHTML; btn.disabled = true; $("#cmFileBtn").disabled = true;
   const t = editing;
   try {
@@ -474,7 +486,9 @@ async function sendComment() {
       }));
     }
     btn.textContent = "Đang gửi...";
-    await addComment(PID, t.id, ME, text, links, files);
+    const cref = await addComment(PID, t.id, ME, text, links, files);
+    autoFlag(ME, { type: "comment", projectId: PID, projectName: project.name, taskId: t.id, taskTitle: t.title, commentId: cref.id,
+      excerpt: [text, url].filter(Boolean).join("\n"), files: files.map((f) => f.name) }, scr.flags);
     $("#cmText").value = ""; $("#cmLinkUrl").value = ""; $("#cmLinkName").value = ""; $("#cmLinkRow").hidden = true;
     pendingFiles = []; renderPending();
     const what = files.length ? `${files.length} tệp` : "tài liệu";
@@ -498,6 +512,7 @@ $("#taskForm").addEventListener("submit", async (e) => {
   };
   const full = isLeader() || (!editing && isMember());
   if (full) { const err = dueError(data.due); showDueError(err); if (err) return $("#fDue").focus(); }
+  if (full && !(await screenText(title + "\n" + data.description, "công việc")).ok) return;
   btn.disabled = true;
   try {
     if (!editing) {
@@ -670,9 +685,10 @@ function renderMembers() {
       ? `<select class="select select-sm" data-role-for="${u}">${Object.keys(ROLES).map((r) => `<option value="${r}" ${r === role ? "selected" : ""}>${ROLES[r].label}</option>`).join("")}</select>`
       : rolePill(role);
     const rm = isLeader() && !me ? `<button class="btn btn-sm btn-danger-soft" title="Xoá ${esc(info.name)} khỏi dự án" data-remove="${u}">${icon("user-x", "ic-sm")}Xoá khỏi dự án</button>` : "";
+    const rp = !me && !ADMIN ? `<button class="icon-btn sm" title="Báo cáo tài khoản ${esc(info.name)}" data-report-user="${u}">${icon("flag", "ic-sm")}</button>` : "";
     return `<div class="member">${avatar(info, "lg")}
       <div class="m-info"><b>${esc(info.name)}${me ? ' <span class="muted">(bạn)</span>' : ""}</b><small>${esc(info.email || "")}</small></div>
-      <span class="m-tasks muted">${n} việc đang làm</span>${roleCtl}${rm}</div>`;
+      <span class="m-tasks muted">${n} việc đang làm</span>${roleCtl}${rm}${rp}</div>`;
   }).join("");
 
   const pend = Object.entries(project.pendingInvites || {});
@@ -680,6 +696,10 @@ function renderMembers() {
     `<div class="pending"><span class="ic ic-sm" data-icon="mail"></span><span class="p-email">${esc(email)}</span>${rolePill(role)}<button class="icon-btn sm" title="Huỷ lời mời" data-cancel="${esc(email)}">${icon("close", "ic-sm")}</button></div>`).join("") : "";
 
   paint($("#tMembers"));
+  $$("[data-report-user]").forEach((b) => b.addEventListener("click", () => {
+    const u = b.dataset.reportUser;
+    openReport({ type: "user", projectId: PID, projectName: project.name, targetUid: u, targetName: uname(u), excerpt: `Tài khoản: ${uname(u)}${users[u] && users[u].email ? " (" + users[u].email + ")" : ""}` });
+  }));
   $$("[data-role-for]").forEach((s) => s.addEventListener("change", async () => {
     const u = s.dataset.roleFor, to = s.value, from = project.members[u];
     if (from === "LEADER" && to !== "LEADER" && leaderCount() === 1) { s.value = from; return toast("Dự án cần ít nhất 1 trưởng nhóm.", "alert"); }
@@ -746,12 +766,17 @@ function fillPublic() {
   $("#sPublicUrl").value = url;
   $("#sOpenPublic").href = url;
   $("#sPublicLink").hidden = !project.isPublic;
+  const hb = $("#sHiddenNote");
+  hb.hidden = !project.hiddenByAdmin;
+  if (project.hiddenByAdmin) hb.innerHTML = `${icon("octagon", "ic-sm")}<span><b>Quản trị viên đã ẩn dự án khỏi trang công khai</b> vì vi phạm Tiêu chuẩn cộng đồng${project.hiddenReason ? `: ${esc(project.hiddenReason)}` : ""}. Hãy chỉnh sửa nội dung vi phạm; chỉ quản trị viên mới gỡ ẩn được.</span>`;
+  paint(hb);
 }
 $("#sPublic").addEventListener("change", async (e) => {
   const on = e.target.checked;
   e.target.disabled = true;
   try {
     if (on) {
+      if (project.hiddenByAdmin) { e.target.checked = false; toast("Dự án đã bị quản trị viên ẩn khỏi trang công khai vì vi phạm Tiêu chuẩn cộng đồng nên không bật công khai được.", "alert"); return; }
       await updateProjectInfo(PID, { isPublic: true });
       project.isPublic = true;
       await savePublicSnapshot(PID, buildPublicSnapshot(project, tasks, users));
@@ -796,9 +821,12 @@ $("#settingsForm").addEventListener("submit", async (e) => {
   const err = settingsEndError();
   $("#sEndErr").textContent = err; $("#sEndErr").hidden = !err; $("#sEnd").classList.toggle("invalid", !!err);
   if (err) return;
+  const scr = await screenText(name + "\n" + $("#sDesc").value, "thông tin dự án");
+  if (!scr.ok) return;
   try {
     await updateProjectInfo(PID, { name, description: $("#sDesc").value.trim(), startDate: $("#sStart").value, endDate: $("#sEnd").value, status: $("#sStatus").value });
     toast("Đã lưu thông tin dự án", "check-circle");
+    autoFlag(ME, { type: "project", projectId: PID, projectName: name, excerpt: name + "\n" + $("#sDesc").value.trim() }, scr.flags);
     logActivity(PID, ME, "project", "đã cập nhật thông tin dự án");
   } catch (err2) { toast(dbError(err2), "alert"); }
 });
@@ -830,6 +858,7 @@ $("#phaseForm").addEventListener("submit", async (e) => {
   if (!name) return $("#phName").focus();
   if (due && project.endDate && due > project.endDate) return toast(`Hạn giai đoạn không được sau hạn chót dự án (${fmtDate(project.endDate)}).`, "alert");
   if (phases().length >= 12) return toast("Tối đa 12 giai đoạn.", "alert");
+  if (!(await screenText(name, "giai đoạn")).ok) return;
   try {
     await updateProjectInfo(PID, { phases: phases().concat([{ id: "ph" + Date.now().toString(36), name, due }]) });
     e.target.reset(); toast("Đã thêm giai đoạn", "flag");

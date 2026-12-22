@@ -1,7 +1,8 @@
 /* Trang Hồ sơ cá nhân: đổi tên, đổi mật khẩu, xác minh email */
-import { initShell, esc, icon, paint, toast, avatarCls } from "./shell.js";
+import { initShell, esc, icon, paint, toast, avatarCls, timeAgo, appealHtml, bindAppeal, screenText } from "./shell.js";
 import { displayName, initials, changeDisplayName, changePassword, resendVerification, errorText, isAdmin } from "./auth.js";
-import { ensureUserDoc, dbError } from "./data.js";
+import { ensureUserDoc, dbError, watchMyWarnings, watchMyReports, getMyUserDoc } from "./data.js";
+import { ruleLabel } from "./moderation.js";
 
 const $ = (s) => document.querySelector(s);
 let ME = null;
@@ -35,6 +36,7 @@ $("#nameForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("#pfNameInput").value.trim();
   if (name.length < 2) return toast("Tên cần ít nhất 2 ký tự.", "alert");
+  if (!(await screenText(name, "tên hiển thị")).ok) return;
   const btn = e.target.querySelector("[type=submit]"); btn.disabled = true;
   try {
     await changeDisplayName(ME, name);
@@ -84,9 +86,36 @@ function renderCounts() {
   }
 }
 
+/* ---------- Vi phạm & báo cáo ---------- */
+const REP_ST = { OPEN: ["Chờ xử lý", "pill-amber"], RESOLVED: ["Đã xử lý – có vi phạm", "pill-red"], DISMISSED: ["Không vi phạm", "pill-gray"] };
+const TYPE_TXT = { comment: "Bình luận", project: "Dự án", user: "Tài khoản" };
+function renderWarnings(list) {
+  const active = list.filter((w) => !w.revoked);
+  $("#pfStrikes").innerHTML = `<span class="strike-dots">${[1, 2, 3].map((i) => `<span class="${i <= active.length ? "on" : ""}"></span>`).join("")}</span>
+    <span><b>${active.length}</b> cảnh cáo còn hiệu lực${active.length ? ` · lần vi phạm tiếp theo có thể bị ${active.length >= 2 ? "khoá vĩnh viễn" : "khoá 7 ngày"}` : " – tài khoản của bạn đang ở trạng thái tốt"}</span>`;
+  $("#pfWarnings").innerHTML = list.map((w) => `<div class="warn-item ${w.revoked ? "ok" : ""}">
+      <div class="wi-top"><b>${esc(ruleLabel(w.rule))}</b>${w.revoked ? '<span class="pill pill-green no-dot">Đã thu hồi</span>' : `<span class="pill pill-red no-dot">${esc(w.actionText || "Cảnh cáo")}</span>`}</div>
+      ${w.excerpt ? `<blockquote>${esc(w.excerpt)}</blockquote>` : ""}${w.reason ? `<p>${esc(w.reason)}</p>` : ""}
+      <small class="muted">${w.projectName ? esc(w.projectName) + " · " : ""}${timeAgo(w.createdAt)}</small>
+      ${appealHtml(w)}</div>`).join("") || `<div class="empty">${icon("shield-check", "ic-lg")}<br>Bạn chưa có cảnh cáo nào. Cảm ơn bạn đã tuân thủ tiêu chuẩn cộng đồng!</div>`;
+  paint($("#pfWarnings")); paint($("#pfStrikes"));
+  list.forEach((w) => bindAppeal($("#pfWarnings"), ME, w));
+}
+function renderReports(list) {
+  $("#pfReports").innerHTML = list.filter((r) => !r.auto).map((r) => {
+    const [t, c] = REP_ST[r.status] || REP_ST.OPEN;
+    return `<div class="warn-item"><div class="wi-top"><b>${TYPE_TXT[r.type] || ""}: ${esc(r.type === "project" ? r.projectName : r.targetName)}</b><span class="pill ${c} no-dot">${t}</span></div>
+      <small class="muted">${esc(ruleLabel(r.rule))}${r.projectName && r.type !== "project" ? " · " + esc(r.projectName) : ""} · ${timeAgo(r.createdAt)}</small>
+      ${r.status !== "OPEN" && r.actionText ? `<p class="small-text">Kết quả: ${esc(r.actionText)}</p>` : ""}</div>`;
+  }).join("") || `<div class="empty">Bạn chưa gửi báo cáo nào.</div>`;
+}
+
 (async () => {
   const r = await initShell({ active: "profile", onProjects: (list) => { lastProjects = list; renderCounts(); } });
   ME = r.user;
   renderHead();
   renderCounts();
+  watchMyWarnings(ME.uid, renderWarnings, (e) => { $("#pfWarnings").innerHTML = `<div class="empty">${esc(dbError(e))}</div>`; });
+  watchMyReports(ME.uid, renderReports, (e) => { $("#pfReports").innerHTML = `<div class="empty">${esc(dbError(e))}</div>`; });
+  if (location.hash === "#violations") setTimeout(() => $("#violations").scrollIntoView({ behavior: "smooth" }), 300);
 })();

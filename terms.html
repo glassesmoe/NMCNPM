@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Điều khoản sử dụng & Tiêu chuẩn cộng đồng – TaskManager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="terms">
+<div class="guest">
+  <header class="guest-top">
+    <a href="index.html" class="logo">
+      <span class="logo-mark"><span class="ic" data-icon="logo"></span></span>
+      <span class="logo-name">TaskManager</span>
+      <span class="mvp">MVP</span>
+    </a>
+    <div class="spacer"></div>
+    <a class="btn btn-outline btn-text" href="dashboard.html">Vào ứng dụng</a>
+    <a class="btn btn-primary" href="login.html"><span class="ic ic-sm" data-icon="login"></span><span class="btn-text">Đăng nhập</span></a>
+  </header>
+
+  <main class="terms-page">
+    <nav class="terms-toc card">
+      <b>Mục lục</b>
+      <a href="#d1">1. Phạm vi & chấp thuận</a>
+      <a href="#d2">2. Tài khoản người dùng</a>
+      <a href="#d3">3. Nội dung chia sẻ</a>
+      <a href="#d4">4. Tiêu chuẩn cộng đồng</a>
+      <a href="#d5">5. Kiểm duyệt nội dung</a>
+      <a href="#d6">6. Báo cáo vi phạm</a>
+      <a href="#d7">7. Mức xử lý</a>
+      <a href="#d8">8. Khiếu nại</a>
+      <a href="#d9">9. Dữ liệu & quyền riêng tư</a>
+      <a href="#d10">10. Thay đổi điều khoản</a>
+    </nav>
+
+    <article class="terms-doc card">
+      <div class="terms-hero">
+        <span class="stat-icon"><span class="ic" data-icon="book"></span></span>
+        <div><h1>Điều khoản sử dụng & Tiêu chuẩn cộng đồng</h1>
+        <p class="muted">Phiên bản <b id="tVer">1.0</b> · Hiệu lực từ <b id="tDate">22/12/2026</b></p></div>
+      </div>
+      <p>TaskManager là ứng dụng quản lý công việc và tiến độ dự án cho nhóm nhỏ. Để mọi nhóm làm việc an toàn, tôn trọng lẫn nhau, khi dùng TaskManager bạn cần tuân thủ các điều khoản dưới đây.</p>
+
+      <h2 id="d1">1. Phạm vi & chấp thuận</h2>
+      <ul>
+        <li>Điều khoản áp dụng cho mọi người dùng: khách vãng lai, Người xem, Thành viên, Trưởng nhóm và Quản trị viên.</li>
+        <li>Khi tạo tài khoản, bạn phải tích chọn đồng ý với điều khoản. Người đã có tài khoản phải đồng ý lại mỗi khi điều khoản có phiên bản mới thì mới tiếp tục sử dụng được.</li>
+        <li>Nếu không đồng ý, bạn vẫn có thể xem các dự án công khai nhưng không thể đăng nhập, tạo dự án hay đăng nội dung.</li>
+      </ul>
+
+      <h2 id="d2">2. Tài khoản người dùng</h2>
+      <ul>
+        <li>Dùng họ tên thật hoặc tên dễ nhận biết; không đặt tên phản cảm, không mạo danh người khác hoặc quản trị viên.</li>
+        <li>Mỗi người chỉ dùng một tài khoản của chính mình. Không cho mượn, mua bán tài khoản; không tạo tài khoản mới để né việc bị khoá.</li>
+        <li>Bạn tự chịu trách nhiệm bảo mật mật khẩu. Quản trị viên <b>không bao giờ</b> hỏi mật khẩu hay mã OTP của bạn.</li>
+      </ul>
+
+      <h2 id="d3">3. Nội dung chia sẻ</h2>
+      <p>Nội dung gồm: tên và mô tả dự án, tên công việc, giai đoạn, bình luận, đường link và tệp đính kèm (Word, Excel, PowerPoint, PDF, ảnh...).</p>
+      <ul>
+        <li>Người đăng chịu trách nhiệm về nội dung mình đăng. Chỉ chia sẻ nội dung phục vụ công việc của dự án.</li>
+        <li>Dự án bật <b>Công khai</b> thì bất kỳ ai cũng xem được tên, mô tả, danh sách công việc và tiến độ. Đừng đưa thông tin riêng tư vào các phần này.</li>
+        <li>Tệp đính kèm tối đa 5 MB, chỉ nhận định dạng văn phòng, PDF, nén và ảnh. Không đính kèm tệp chạy chương trình.</li>
+      </ul>
+
+      <h2 id="d4">4. Tiêu chuẩn cộng đồng</h2>
+      <p>Các hành vi sau bị coi là <b>vi phạm</b>. Mỗi tiêu chuẩn có một mã (TC1–TC9) dùng khi báo cáo và xử lý. Mức độ: <span class="pill pill-blue no-dot">Nhẹ</span> <span class="pill pill-amber no-dot">Trung bình</span> <span class="pill pill-red no-dot">Nghiêm trọng</span></p>
+      <div class="rule-grid" id="ruleList"></div>
+
+      <h2 id="d5">5. Kiểm duyệt nội dung</h2>
+      <p>TaskManager quản lý thông tin được chia sẻ theo hai lớp:</p>
+      <ol>
+        <li><b>Bộ lọc tự động</b> chạy khi bạn đăng bình luận, đặt tên/mô tả dự án hoặc công việc:
+          <ul>
+            <li><b>Chặn đăng</b> nội dung có từ ngữ thô tục, xúc phạm (TC2) hoặc link tải tệp chạy chương trình .exe, .apk, .bat... (TC6).</li>
+            <li><b>Cảnh báo</b> nội dung có dấu hiệu nhạy cảm: số điện thoại, dãy số giống CCCD / số thẻ, mật khẩu hoặc OTP (TC4), link rút gọn (TC6), quảng cáo, cờ bạc, lừa đảo, nội dung lặp lại (TC1). Nếu bạn vẫn đăng, nội dung được gửi cho quản trị viên xem xét.</li>
+          </ul></li>
+        <li><b>Quản trị viên kiểm duyệt</b>: xem xét các báo cáo vi phạm, quét toàn bộ bình luận, tên dự án, tên người dùng bằng bộ lọc, rồi quyết định giữ hay gỡ nội dung.</li>
+      </ol>
+      <p class="muted">Bộ lọc tự động có thể sai. Quyết định xử lý cuối cùng luôn do quản trị viên đưa ra sau khi xem nội dung gốc.</p>
+
+      <h2 id="d6">6. Báo cáo vi phạm</h2>
+      <ul>
+        <li>Bấm biểu tượng <b>cờ</b> trên bình luận của người khác, nút <b>Báo cáo</b> cạnh thành viên trong dự án, hoặc nút <b>Báo cáo dự án</b> trên trang dự án công khai.</li>
+        <li>Chọn tiêu chuẩn bị vi phạm và mô tả thêm nếu cần. Người bị báo cáo không biết ai đã báo cáo.</li>
+        <li>Bạn theo dõi trạng thái báo cáo đã gửi trong <b>Hồ sơ → Vi phạm & báo cáo</b>: Chờ xử lý, Đã xử lý (có vi phạm), Không vi phạm.</li>
+        <li>Cố tình báo cáo sai sự thật nhiều lần bị coi là lạm dụng hệ thống (TC9).</li>
+      </ul>
+
+      <h2 id="d7">7. Mức xử lý</h2>
+      <p>Mỗi lần quản trị viên kết luận có vi phạm, tài khoản bị ghi một <b>cảnh cáo</b> và nội dung vi phạm bị gỡ. Mức xử lý tăng dần theo số cảnh cáo còn hiệu lực:</p>
+      <div style="overflow-x:auto"><table class="table terms-table">
+        <thead><tr><th>Lần vi phạm</th><th>Vi phạm nhẹ / trung bình</th><th>Vi phạm nghiêm trọng (TC3, TC5, TC6, TC8)</th></tr></thead>
+        <tbody>
+          <tr><td>Lần 1</td><td>Gỡ nội dung + cảnh cáo</td><td rowspan="1">Gỡ nội dung + cảnh cáo + khoá 30 ngày</td></tr>
+          <tr><td>Lần 2</td><td>Gỡ nội dung + cảnh cáo + khoá 7 ngày</td><td rowspan="2">Khoá tài khoản vĩnh viễn</td></tr>
+          <tr><td>Lần 3 trở lên</td><td>Khoá tài khoản vĩnh viễn</td></tr>
+        </tbody>
+      </table></div>
+      <ul>
+        <li>Dự án công khai vi phạm sẽ bị <b>ẩn khỏi trang công khai</b>; Trưởng nhóm không bật công khai lại được cho đến khi quản trị viên gỡ ẩn.</li>
+        <li>Tài khoản bị khoá không truy cập được dự án nào; khoá có thời hạn tự hết khi đến ngày mở khoá.</li>
+        <li>Người dùng nhận thông báo cho mỗi cảnh cáo, kèm tiêu chuẩn bị vi phạm và nội dung liên quan.</li>
+        <li>Quản trị viên có thể chọn mức xử lý khác nếu tình huống cụ thể cần, nhưng phải ghi rõ lý do; mọi quyết định đều lưu trong nhật ký hệ thống.</li>
+      </ul>
+
+      <h2 id="d8">8. Khiếu nại</h2>
+      <ul>
+        <li>Với mỗi cảnh cáo, bạn được gửi <b>một</b> khiếu nại trong Hồ sơ → Vi phạm & báo cáo. Tài khoản đang bị khoá vẫn gửi được khiếu nại ngay trên màn hình thông báo khoá.</li>
+        <li>Nếu khiếu nại được chấp nhận, cảnh cáo bị thu hồi, không tính vào số lần vi phạm, và tài khoản được mở khoá nếu đang bị khoá vì cảnh cáo đó.</li>
+        <li>Nếu khiếu nại bị từ chối, quyết định được giữ nguyên kèm phản hồi của quản trị viên.</li>
+      </ul>
+
+      <h2 id="d9">9. Dữ liệu & quyền riêng tư</h2>
+      <ul>
+        <li>TaskManager lưu họ tên, email, dự án, công việc, bình luận và tệp bạn tải lên để cung cấp dịch vụ. Dữ liệu được lưu trên Firebase (Google Cloud).</li>
+        <li>Dữ liệu dự án chỉ thành viên dự án xem được (trừ phần bạn bật công khai). Quản trị viên được xem nội dung khi cần kiểm duyệt hoặc xử lý báo cáo.</li>
+        <li>Báo cáo, cảnh cáo và khiếu nại được lưu để làm căn cứ xử lý.</li>
+      </ul>
+
+      <h2 id="d10">10. Thay đổi điều khoản</h2>
+      <p>Điều khoản có thể được cập nhật. Khi có phiên bản mới, hệ thống yêu cầu bạn đọc và đồng ý lại ở lần đăng nhập kế tiếp.</p>
+    </article>
+  </main>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/app.js"></script>
+<script type="module">
+  import { RULES, TERMS_VERSION, TERMS_DATE } from "./assets/js/moderation.js";
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const SEV = { 1: ["Nhẹ", "pill-blue"], 2: ["Trung bình", "pill-amber"], 3: ["Nghiêm trọng", "pill-red"] };
+  document.getElementById("tVer").textContent = TERMS_VERSION;
+  document.getElementById("tDate").textContent = TERMS_DATE;
+  document.getElementById("ruleList").innerHTML = RULES.map((r) =>
+    `<div class="rule-card" id="${r.code}"><div class="rule-top"><span class="rule-code">${r.code}</span><b>${esc(r.title)}</b><span class="pill ${SEV[r.sev][1]} no-dot">${SEV[r.sev][0]}</span></div><p>${esc(r.desc)}</p></div>`).join("");
+</script>
+</body>
+</html>

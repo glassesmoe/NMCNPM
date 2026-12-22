@@ -52,6 +52,14 @@ export async function ensureUserDoc(user) {
   else await updateDoc(ref, base);
 }
 
+/* Tìm tài khoản theo email (dùng khi mời thành viên). Trả về null nếu email chưa đăng ký trên website. */
+export async function findUserByEmail(email) {
+  const snap = await getDocs(query(collection(db, "users"), where("emailLower", "==", email.trim().toLowerCase())));
+  if (!snap.docs.length) return null;
+  const d = snap.docs[0];
+  return { uid: d.id, ...d.data() };
+}
+
 const userCache = new Map();
 export async function getUsers(uids) {
   const missing = uids.filter((u) => !userCache.has(u));

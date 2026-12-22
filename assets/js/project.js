@@ -5,7 +5,7 @@
 import { initShell, esc, icon, paint, toast, rolePill, coverFor, avatar, confirmBox, timeAgo } from "./shell.js";
 import {
   watchProject, watchTasks, createTask, updateTask, deleteTask, getUsers,
-  inviteMember, cancelInvite, changeRole, removeMember, leaveProject, updateProjectInfo, deleteProject,
+  inviteMember, cancelInvite, findUserByEmail, changeRole, removeMember, leaveProject, updateProjectInfo, deleteProject,
   watchComments, addComment, deleteComment, notify, watchActivity, logActivity,
   buildPublicSnapshot, savePublicSnapshot, deletePublicSnapshot,
   ROLES, STATUS, PRIORITY, PROJECT_STATUS, isOverdue, fmtDate, todayISO, dbError
@@ -590,8 +590,13 @@ $("#inviteForm").addEventListener("submit", async (e) => {
   if (Object.values(users).some((u) => (u.email || "").toLowerCase() === email && project.memberIds.includes(u.uid))) return toast("Người này đã là thành viên dự án.", "info");
   if ((project.pendingInvites || {})[email]) return toast("Email này đã được mời và đang chờ chấp nhận.", "info");
   const btn = e.target.querySelector("[type=submit]"); btn.disabled = true;
-  try { await inviteMember(project, ME, email, role); e.target.reset(); toast(`Đã gửi lời mời tới ${email}`, "mail"); logActivity(PID, ME, "invite", `đã mời ${email} làm ${ROLES[role].label}`); }
-  catch (err) { toast(dbError(err), "alert"); }
+  try {
+    // Chỉ gửi lời mời khi email đã có tài khoản trên website
+    const target = await findUserByEmail(email);
+    if (!target) return toast(`Tài khoản ${email} chưa tồn tại trên website. Hãy nhờ người này đăng ký tài khoản trước rồi mời lại.`, "alert");
+    if (project.memberIds.includes(target.uid)) return toast("Người này đã là thành viên dự án.", "info");
+    await inviteMember(project, ME, email, role); e.target.reset(); toast(`Đã gửi lời mời tới ${email}`, "mail"); logActivity(PID, ME, "invite", `đã mời ${email} làm ${ROLES[role].label}`);
+  } catch (err) { toast(dbError(err), "alert"); }
   finally { btn.disabled = false; }
 });
 

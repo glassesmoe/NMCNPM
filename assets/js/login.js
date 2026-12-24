@@ -95,12 +95,12 @@ $("#vLogin").addEventListener("submit", (e) => {
 $("#vRegister").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("#rName").value.trim(), email = $("#rEmail").value, p1 = $("#rPass").value, p2 = $("#rPass2").value;
-  if (name.length < 2) return show("error", "Vui lòng nhập họ và tên.");
+  if (name.length < 2) return show("error", "Vui lòng nhập họ và tên (ít nhất 2 ký tự).");
   const bad = checkText(name).block;
   if (bad.length) return show("error", `Tên hiển thị ${describeHits(bad)}. Vui lòng dùng tên phù hợp với Tiêu chuẩn cộng đồng.`);
   if (!EMAIL_RE.test(email.trim())) return show("error", "Email không hợp lệ.");
   if (p1.length < 8) return show("error", "Mật khẩu cần ít nhất 8 ký tự.");
-  if (score(p1) < 2) return show("error", "Mật khẩu quá yếu – hãy thêm chữ hoa, chữ thường và số.");
+  if (!(/[a-z]/.test(p1) && /[A-Z]/.test(p1) && /\d/.test(p1))) return show("error", "Mật khẩu cần có chữ hoa, chữ thường và chữ số.");
   if (p1 !== p2) return show("error", "Mật khẩu nhập lại không khớp.");
   if (!$("#rAgree").checked) return show("error", "Bạn cần đồng ý với Điều khoản sử dụng & Tiêu chuẩn cộng đồng.");
   busy(e.target, async () => {

@@ -286,8 +286,9 @@ function assignable() {
     .map((u) => users[u] || { uid: u, name: "Người dùng" })
     .sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
 }
-function dueError(due) {
+function dueError(due, prevDue) {
   if (!due) return "";
+  if (due !== (prevDue || "") && due < todayISO()) return `Hạn chót công việc không được trước ngày hôm nay (${fmtDate(todayISO())}).`;
   if (project.endDate && due > project.endDate) return `Hạn chót công việc không được sau hạn chót dự án (${fmtDate(project.endDate)}).`;
   return "";
 }
@@ -309,6 +310,7 @@ function openTask(t, presetStatus) {
   $("#fDue").value = t ? t.due || "" : "";
   $("#fPhase").value = t ? t.phaseId || "" : "";
   $("#fDue").max = project.endDate || "";
+  $("#fDue").min = t && t.due && t.due < todayISO() ? "" : todayISO();   // không chọn được ngày trước hôm nay
   showDueError("");
 
   // Quyền chỉnh trên form
@@ -550,7 +552,7 @@ async function sendComment() {
   finally { btn.disabled = false; btn.innerHTML = label; $("#cmFileBtn").disabled = false; }
 }
 
-$("#fDue").addEventListener("change", () => showDueError(dueError($("#fDue").value)));
+$("#fDue").addEventListener("change", () => showDueError(dueError($("#fDue").value, editing ? editing.due : "")));
 $("#taskForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = $("#tmSave");
@@ -561,7 +563,7 @@ $("#taskForm").addEventListener("submit", async (e) => {
     status: $("#fStatus").value, priority: $("#fPriority").value, due: $("#fDue").value, phaseId: $("#fPhase").value
   };
   const full = isLeader() || (!editing && isMember());
-  if (full) { const err = dueError(data.due); showDueError(err); if (err) return $("#fDue").focus(); }
+  if (full) { const err = dueError(data.due, editing ? editing.due : ""); showDueError(err); if (err) return $("#fDue").focus(); }
   if (full && !(await screenText(title + "\n" + data.description, "công việc")).ok) return;
   btn.disabled = true;
   try {
@@ -949,11 +951,13 @@ function fillSettings() {
   $("#sDesc").value = project.description || "";
   $("#sStart").value = project.startDate || "";
   $("#sEnd").value = project.endDate || "";
+  $("#sEnd").min = project.endDate && project.endDate <= todayISO() ? "" : addDaysISO(1);
   $("#sStatus").value = project.status || "ACTIVE";
 }
 function settingsEndError() {
   const s = $("#sStart").value, en = $("#sEnd").value;
   if (!en) return "Dự án cần có hạn chót.";
+  if (en !== (project.endDate || "") && en <= todayISO()) return `Hạn chót phải sau ngày hôm nay (${fmtDate(todayISO())}).`;
   if (s && en <= s) return "Hạn chót phải sau ngày bắt đầu.";
   const latest = tasks.map((t) => t.due).filter(Boolean).sort().pop();
   if (latest && en < latest) return `Hạn chót không được sớm hơn công việc có hạn muộn nhất (${fmtDate(latest)}).`;
@@ -990,6 +994,7 @@ function renderPhaseEditor() {
       <button type="button" class="icon-btn sm" data-del-phase="${esc(p.id)}" title="Xoá giai đoạn">${icon("close", "ic-sm")}</button></div>`;
   }).join("") || `<div class="muted small-text" style="margin:0 0 10px">Chưa có giai đoạn nào.</div>`;
   $("#phDate").max = project.endDate || "";
+  $("#phDate").min = todayISO();
   paint($("#phaseList"));
   $$("[data-del-phase]").forEach((b) => b.addEventListener("click", async () => {
     const ph = phases().find((p) => p.id === b.dataset.delPhase);
@@ -1002,6 +1007,7 @@ $("#phaseForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("#phName").value.trim(), due = $("#phDate").value;
   if (!name) return $("#phName").focus();
+  if (due && due < todayISO()) return toast(`Hạn giai đoạn không được trước ngày hôm nay (${fmtDate(todayISO())}).`, "alert");
   if (due && project.endDate && due > project.endDate) return toast(`Hạn giai đoạn không được sau hạn chót dự án (${fmtDate(project.endDate)}).`, "alert");
   if (phases().length >= 12) return toast("Tối đa 12 giai đoạn.", "alert");
   if (!(await screenText(name, "giai đoạn")).ok) return;

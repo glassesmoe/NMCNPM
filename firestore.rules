@@ -47,6 +47,16 @@ service cloud.firestore {
         || request.resource.data.due <= projectData(pid).endDate;
     }
 
+    // Hạn chót công việc không được trước ngày hôm nay (cho phép giữ nguyên hạn cũ khi sửa việc khác)
+    function dueFresh(d) {
+      return d == ''
+        || (d is string && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])) + duration.value(1, 'd') > request.time);
+    }
+    function dueKeptOrFresh() {
+      return request.resource.data.get('due', '') == resource.data.get('due', '') || dueFresh(request.resource.data.get('due', ''));
+    }
+
     // Dự án ở trạng thái "Đã đóng" thì công việc và bình luận chỉ đọc
     function notClosed(pid) { return projectData(pid).get('status', 'ACTIVE') != 'CLOSED'; }
     // Dự án "Tạm dừng": khoá công việc (thêm / sửa / xoá / kéo thả) nhưng vẫn cho bình luận và tệp
@@ -117,7 +127,9 @@ service cloud.firestore {
         (resource.data.members.get(uid(), '') == 'LEADER'
           && request.resource.data.createdBy == resource.data.createdBy
           && !changed().hasAny(['hiddenByAdmin', 'hiddenReason'])
-          && !(request.resource.data.get('hiddenByAdmin', false) == true && request.resource.data.get('isPublic', false) == true))
+          && !(request.resource.data.get('hiddenByAdmin', false) == true && request.resource.data.get('isPublic', false) == true)
+          // đổi hạn chót dự án: hạn mới phải sau hôm nay (giữ nguyên hạn cũ thì không kiểm tra)
+          && (!changed().hasAny(['endDate']) || validDeadline(request.resource.data.endDate)))
         // 5) Admin kiểm duyệt: ẩn / gỡ ẩn dự án khỏi trang công khai
         || (isAdmin() && changed().hasOnly(['isPublic', 'hiddenByAdmin', 'hiddenReason']))
         // 2) Người được mời chấp nhận lời mời: chỉ thêm chính mình với đúng vai trò được mời
@@ -147,7 +159,7 @@ service cloud.firestore {
         allow read: if active() && (roleOf(pid) != '' || isAdmin());
 
         // LEADER tạo mọi việc; MEMBER chỉ tự tạo việc giao cho mình
-        allow create: if active() && tasksOpen(pid) && validDue(pid) && (
+        allow create: if active() && tasksOpen(pid) && validDue(pid) && dueFresh(request.resource.data.get('due', '')) && (
           roleOf(pid) == 'LEADER'
           || (roleOf(pid) == 'MEMBER'
             && request.resource.data.assigneeUid == uid()
@@ -157,7 +169,7 @@ service cloud.firestore {
         // LEADER sửa tất cả (kể cả nghiệm thu → done);
         // MEMBER chỉ đổi trạng thái việc của mình giữa todo / progress / review
         allow update: if active() && (
-          (roleOf(pid) == 'LEADER' && (unassignOnly() || (tasksOpen(pid) && validDue(pid))))
+          (roleOf(pid) == 'LEADER' && (unassignOnly() || (tasksOpen(pid) && validDue(pid) && dueKeptOrFresh())))
           || (roleOf(pid) == 'MEMBER'
             && resource.data.assigneeUid == uid()
             && (unassignOnly()

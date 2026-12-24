@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Giới thiệu – TaskManager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="about">
+<div class="guest">
+  <header class="guest-top">
+    <a href="index.html" class="logo">
+      <span class="logo-mark"><span class="ic" data-icon="logo"></span></span>
+      <span class="logo-name">TaskManager</span>
+      <span class="mvp">MVP</span>
+    </a>
+    <nav class="doc-links">
+      <a href="guide.html">Hướng dẫn</a>
+      <a href="help.html">Trợ giúp</a>
+      <a href="about.html" class="active">Giới thiệu</a>
+    </nav>
+    <div class="spacer"></div>
+    <a class="btn btn-outline btn-text" href="dashboard.html">Vào ứng dụng</a>
+    <a class="btn btn-primary" href="login.html"><span class="ic ic-sm" data-icon="login"></span><span class="btn-text">Đăng nhập</span></a>
+  </header>
+
+  <main class="doc-narrow">
+    <article class="terms-doc card">
+      <div class="terms-hero">
+        <span class="stat-icon"><span class="ic" data-icon="info"></span></span>
+        <div><h1>Giới thiệu TaskManager</h1>
+        <p class="muted">Hệ thống quản lý công việc và tiến độ dự án cho nhóm nhỏ.</p></div>
+      </div>
+
+      <h2>TaskManager là gì?</h2>
+      <p>Các nhóm nhỏ như nhóm đồ án, nhóm khởi nghiệp hay nhóm dự án phần mềm thường giao việc qua tin nhắn nhóm hoặc một bảng tính dùng chung. Khi số việc tăng lên, thông tin bị phân tán, khó biết ai đang làm gì, việc nào sắp trễ hạn và việc nào thực sự đã xong.</p>
+      <p>TaskManager đưa toàn bộ công việc của nhóm lên một <b>bảng Kanban</b> trực quan, phân quyền rõ ràng trong từng dự án và có bước <b>nghiệm thu</b> của Trưởng nhóm trước khi một việc được tính là hoàn thành.</p>
+
+      <h2>Tính năng chính</h2>
+      <div class="about-grid">
+        <div class="about-item"><span class="gi"><span class="ic" data-icon="layers"></span></span><div><b>Bảng Kanban 4 cột</b><small>Kéo thả To-Do → In Progress → In Review → Done, đồng bộ tức thì cho cả nhóm.</small></div></div>
+        <div class="about-item"><span class="gi"><span class="ic" data-icon="users"></span></span><div><b>Phân quyền theo dự án</b><small>Trưởng nhóm, Thành viên, Người xem; mỗi người một vai trò riêng ở từng dự án.</small></div></div>
+        <div class="about-item"><span class="gi"><span class="ic" data-icon="check"></span></span><div><b>Nghiệm thu công việc</b><small>Thành viên gửi duyệt, Trưởng nhóm duyệt sang Done hoặc trả lại.</small></div></div>
+        <div class="about-item"><span class="gi"><span class="ic" data-icon="mail"></span></span><div><b>Bình luận, tệp và thông báo</b><small>Trao đổi, đính kèm link và tệp ngay trên công việc; thông báo khi có thay đổi.</small></div></div>
+        <div class="about-item"><span class="gi"><span class="ic" data-icon="list"></span></span><div><b>Báo cáo tiến độ</b><small>Tỷ lệ hoàn thành, việc đúng hạn và quá hạn, hiệu suất thành viên, xuất CSV.</small></div></div>
+        <div class="about-item"><span class="gi"><span class="ic" data-icon="shield"></span></span><div><b>Kiểm duyệt nội dung</b><small>Tiêu chuẩn cộng đồng, lọc tự động, báo cáo vi phạm, cảnh cáo và khiếu nại.</small></div></div>
+      </div>
+
+      <h2>Công nghệ sử dụng</h2>
+      <ul>
+        <li><b>Giao diện:</b> HTML5, CSS3 và JavaScript (ES Modules), không dùng framework; hiển thị tốt trên máy tính và điện thoại.</li>
+        <li><b>Đăng nhập:</b> Firebase Authentication (email và mật khẩu).</li>
+        <li><b>Cơ sở dữ liệu:</b> Cloud Firestore, đồng bộ thời gian thực; quyền truy cập được kiểm tra trên máy chủ bằng Firestore Security Rules.</li>
+        <li><b>Triển khai:</b> mã nguồn trên GitHub, website chạy trên GitHub Pages.</li>
+      </ul>
+      <figure class="doc-shot doc-shot-narrow"><img src="assets/img/guide/kien-truc.png" alt="Kiến trúc tổng thể của hệ thống" loading="lazy"><figcaption>Kiến trúc tổng thể của hệ thống</figcaption></figure>
+
+      <h2>Thông tin đồ án</h2>
+      <div class="table-wrap"><table class="table terms-table info-table">
+        <tbody>
+          <tr><th>Đơn vị</th><td>Học viện Công nghệ Bưu chính Viễn thông</td></tr>
+          <tr><th>Môn học</th><td>Nhập môn Công nghệ phần mềm</td></tr>
+          <tr><th>Đề tài</th><td>Hệ thống quản lý công việc và tiến độ dự án cho nhóm nhỏ</td></tr>
+          <tr><th>Giảng viên hướng dẫn</th><td>Nguyễn Thị Bích Nguyên</td></tr>
+          <tr><th>Thời gian</th><td>Tháng 12/2026</td></tr>
+        </tbody></table></div>
+
+      <h3>Nhóm thực hiện</h3>
+      <div class="table-wrap"><table class="table terms-table">
+        <thead><tr><th>STT</th><th>Họ và tên</th><th>MSSV</th><th>Lớp</th><th>Vai trò</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Nguyễn Đăng Khoa</td><td>N24DCPT020</td><td>D24CQPT01-N</td><td>Trưởng nhóm</td></tr>
+          <tr><td>2</td><td>Trần Thị Hoàng Oanh</td><td>N24DCPT044</td><td>D24CQPT01-N</td><td>Thành viên</td></tr>
+          <tr><td>3</td><td>Lư Triệu Vy</td><td>N24DCCN065</td><td>D24CQPT01-N</td><td>Thành viên</td></tr>
+        </tbody></table></div>
+      <p>Mã nguồn: <a href="https://github.com/glassesmoe/NMCNPM" target="_blank" rel="noopener">github.com/glassesmoe/NMCNPM</a></p>
+    </article>
+  </main>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

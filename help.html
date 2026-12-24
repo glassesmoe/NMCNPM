@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trợ giúp – TaskManager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="help">
+<div class="guest">
+  <header class="guest-top">
+    <a href="index.html" class="logo">
+      <span class="logo-mark"><span class="ic" data-icon="logo"></span></span>
+      <span class="logo-name">TaskManager</span>
+      <span class="mvp">MVP</span>
+    </a>
+    <nav class="doc-links">
+      <a href="guide.html">Hướng dẫn</a>
+      <a href="help.html" class="active">Trợ giúp</a>
+      <a href="about.html">Giới thiệu</a>
+    </nav>
+    <div class="spacer"></div>
+    <a class="btn btn-outline btn-text" href="dashboard.html">Vào ứng dụng</a>
+    <a class="btn btn-primary" href="login.html"><span class="ic ic-sm" data-icon="login"></span><span class="btn-text">Đăng nhập</span></a>
+  </header>
+
+  <main class="doc-narrow">
+    <article class="terms-doc card">
+      <div class="terms-hero">
+        <span class="stat-icon"><span class="ic" data-icon="help"></span></span>
+        <div><h1>Trợ giúp – Câu hỏi thường gặp</h1>
+        <p class="muted">Không tìm thấy câu trả lời? Xem <a href="guide.html">Hướng dẫn sử dụng</a> hoặc <a href="terms.html">Điều khoản &amp; Tiêu chuẩn cộng đồng</a>.</p></div>
+      </div>
+      <label class="search faq-search"><span class="ic ic-sm" data-icon="search"></span><input id="faqQ" type="search" placeholder="Tìm câu hỏi, ví dụ: mật khẩu, tệp, Done..."></label>
+      <p class="muted small-text" id="faqCount"></p>
+
+      <div id="faqList">
+        <h2 class="faq-sec">Tài khoản</h2>
+        <details class="faq"><summary>Tôi không nhận được email xác minh hoặc email đặt lại mật khẩu.</summary><div class="faq-a">
+          <p>Email được gửi tự động từ địa chỉ <i>noreply</i> của hệ thống và có thể mất vài phút. Hãy xem thư mục Thư rác, Quảng cáo hoặc Cập nhật, và kiểm tra lại email đã nhập đúng chưa.</p>
+          <p>Gửi lại email xác minh: vào <b>Hồ sơ cá nhân</b>, bấm <b>Gửi lại email xác minh</b>. Đặt lại mật khẩu: ở trang Đăng nhập bấm <b>Quên mật khẩu?</b>. Nếu đã gửi lại nhiều lần liên tiếp, hãy đợi vài phút rồi thử lại.</p></div></details>
+        <details class="faq"><summary>Tài khoản chưa xác minh email có dùng được không?</summary><div class="faq-a">
+          <p>Có, bạn vẫn dùng đầy đủ chức năng. Tuy vậy nên xác minh để chắc chắn email đúng, vì email là cách duy nhất để đặt lại mật khẩu khi bạn quên.</p></div></details>
+        <details class="faq"><summary>Tôi muốn đổi tên hiển thị hoặc đổi mật khẩu.</summary><div class="faq-a">
+          <p>Vào <b>Hồ sơ cá nhân</b>. Đổi tên ở mục Thông tin cá nhân; đổi mật khẩu ở mục Đổi mật khẩu (cần nhập mật khẩu hiện tại). Mật khẩu mới cần ít nhất 8 ký tự, có chữ hoa, chữ thường và số.</p></div></details>
+        <details class="faq"><summary>Đăng nhập báo đã thử quá nhiều lần.</summary><div class="faq-a">
+          <p>Hệ thống tạm chặn sau nhiều lần nhập sai liên tiếp để bảo vệ tài khoản. Hãy đợi một lúc rồi thử lại, hoặc dùng <b>Quên mật khẩu?</b> để đặt mật khẩu mới.</p></div></details>
+
+        <h2 class="faq-sec">Dự án và thành viên</h2>
+        <details class="faq"><summary>Tôi không thấy dự án mà bạn cùng nhóm nói đã mời tôi.</summary><div class="faq-a">
+          <p>Bạn cần chấp nhận lời mời trước: mở chuông thông báo hoặc mục <b>Lời mời tham gia dự án</b> ở trang Tổng quan và bấm <b>Chấp nhận</b>. Nếu không có lời mời, hãy kiểm tra Trưởng nhóm đã mời đúng email bạn dùng để đăng nhập chưa.</p></div></details>
+        <details class="faq"><summary>Tôi không mời được thành viên.</summary><div class="faq-a">
+          <ul><li>Chỉ Trưởng nhóm mới mời được.</li>
+          <li>Người được mời phải <b>đã có tài khoản</b> TaskManager. Hãy nhờ họ đăng ký trước, rồi mời bằng đúng email đó.</li>
+          <li>Nếu báo “đã là thành viên” hoặc “đang chờ chấp nhận”, người đó đã ở trong dự án hoặc đã có lời mời.</li></ul></div></details>
+        <details class="faq"><summary>Trưởng nhóm muốn rời dự án thì làm thế nào?</summary><div class="faq-a">
+          <p>Một dự án luôn cần ít nhất một Trưởng nhóm. Vào tab <b>Thành viên</b>, đổi vai trò một người khác thành Trưởng nhóm, sau đó bạn mới rời được.</p></div></details>
+        <details class="faq"><summary>Dự án “Tạm dừng” và “Đã đóng” khác nhau thế nào?</summary><div class="faq-a">
+          <p><b>Tạm dừng</b>: không thêm, sửa, xoá hay kéo thả công việc được, nhưng mọi người vẫn xem, bình luận và đính kèm tệp. <b>Đã đóng</b>: toàn bộ dự án chỉ xem. Trưởng nhóm chuyển lại “Đang thực hiện” trong tab Cài đặt để mở khoá.</p></div></details>
+        <details class="faq"><summary>Ai xem được dự án công khai?</summary><div class="faq-a">
+          <p>Bất kỳ ai, kể cả người chưa đăng nhập, xem được tên, mô tả, tiến độ, giai đoạn và bảng công việc ở chế độ chỉ đọc. Email thành viên, bình luận, tệp và lời mời không được công khai. Trưởng nhóm tắt công khai trong tab Cài đặt bất cứ lúc nào.</p></div></details>
+
+        <h2 class="faq-sec">Công việc</h2>
+        <details class="faq"><summary>Vì sao tôi không kéo được thẻ sang Done?</summary><div class="faq-a">
+          <p>Chỉ <b>Trưởng nhóm</b> được nghiệm thu công việc. Thành viên kéo việc của mình tới cột <b>In Review</b>; Trưởng nhóm bấm <b>Duyệt</b> để chuyển sang Done, hoặc <b>Trả lại</b> nếu chưa đạt.</p></div></details>
+        <details class="faq"><summary>Vì sao tôi không kéo được thẻ nào cả?</summary><div class="faq-a">
+          <ul><li>Bạn là <b>Người xem</b>: vai trò này chỉ xem.</li>
+          <li>Bạn là Thành viên nhưng việc đó không giao cho bạn, hoặc việc đã ở Done.</li>
+          <li>Dự án đang <b>Tạm dừng</b> hoặc <b>Đã đóng</b> (có dải thông báo ở đầu bảng).</li></ul></div></details>
+        <details class="faq"><summary>Không đặt được hạn chót cho công việc.</summary><div class="faq-a">
+          <p>Hạn chót của công việc không được sau hạn chót của dự án. Nếu cần lùi hạn, Trưởng nhóm sửa ngày kết thúc dự án trong tab Cài đặt trước.</p></div></details>
+        <details class="faq"><summary>Tệp đính kèm bị từ chối.</summary><div class="faq-a">
+          <ul><li>Chỉ nhận Word, Excel, PowerPoint, PDF, TXT, CSV, ZIP/RAR và ảnh. Tệp chạy chương trình như .exe bị chặn.</li>
+          <li>Mỗi tệp tối đa <b>5 MB</b>, mỗi bình luận tối đa 3 tệp. Tệp lớn hơn hãy nén lại, hoặc tải lên Google Drive rồi dùng <b>Đính kèm link</b>.</li>
+          <li>Người xem và dự án đã đóng không đính kèm được.</li></ul></div></details>
+        <details class="faq"><summary>Lỡ xoá công việc hoặc dự án, có khôi phục được không?</summary><div class="faq-a">
+          <p>Không. Thao tác xoá là vĩnh viễn và hệ thống chưa có chức năng sao lưu, nên hãy cân nhắc trước khi xác nhận. Nếu chỉ muốn ngừng làm, hãy chuyển dự án sang <b>Tạm dừng</b> hoặc <b>Đã đóng</b> thay vì xoá.</p></div></details>
+
+        <h2 class="faq-sec">Vi phạm và hỗ trợ</h2>
+        <details class="faq"><summary>Làm sao báo cáo nội dung vi phạm?</summary><div class="faq-a">
+          <p>Bấm biểu tượng <b>cờ</b> trên bình luận hoặc cạnh tên thành viên trong tab Thành viên, hoặc nút <b>Báo cáo dự án</b> trên trang dự án công khai. Chọn tiêu chuẩn bị vi phạm và mô tả thêm. Người bị báo cáo không biết ai đã báo cáo. Theo dõi kết quả trong <b>Hồ sơ cá nhân</b>, mục Báo cáo bạn đã gửi.</p></div></details>
+        <details class="faq"><summary>Tôi bị cảnh cáo hoặc tài khoản bị khoá.</summary><div class="faq-a">
+          <p>Màn hình khoá cho biết lý do và thời hạn khoá. Khoá có thời hạn sẽ tự mở khi hết hạn. Nếu cho rằng quyết định chưa đúng, bạn gửi <b>khiếu nại</b> ngay trên màn hình khoá hoặc trong Hồ sơ cá nhân, mục Vi phạm &amp; cảnh cáo. Mỗi cảnh cáo được khiếu nại một lần; nếu khiếu nại được chấp nhận, cảnh cáo bị gỡ.</p></div></details>
+        <details class="faq"><summary>Tôi cần liên hệ quản trị viên.</summary><div class="faq-a">
+          <p>Để bảo vệ tài khoản quản trị, TaskManager không công khai email quản trị viên. Bạn liên hệ qua chính ứng dụng:</p>
+          <ul><li>Nội dung hoặc tài khoản vi phạm: dùng chức năng <b>Báo cáo</b>.</li>
+          <li>Không đồng ý với cảnh cáo hoặc việc bị khoá: gửi <b>khiếu nại</b>.</li>
+          <li>Vấn đề trong một dự án (quyền, lời mời, công việc): liên hệ <b>Trưởng nhóm</b> của dự án đó.</li></ul>
+          <p>Quản trị viên <b>không bao giờ</b> hỏi mật khẩu hay mã xác minh của bạn.</p></div></details>
+      </div>
+      <p class="empty" id="faqEmpty" hidden>Không có câu hỏi nào khớp. Thử từ khoá khác, hoặc xem <a href="guide.html">Hướng dẫn sử dụng</a>.</p>
+    </article>
+  </main>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/app.js"></script>
+<script type="module">
+  import { norm } from "./assets/js/search.js";
+  const list = [...document.querySelectorAll("#faqList details")];
+  const q = document.getElementById("faqQ");
+  function run() {
+    const k = norm(q.value.trim());
+    let n = 0;
+    list.forEach((d) => {
+      const ok = !k || norm(d.textContent).includes(k);
+      d.hidden = !ok;
+      if (ok) n++;
+      if (k) d.open = ok && n <= 3;
+    });
+    document.querySelectorAll("#faqList .faq-sec").forEach((h) => {
+      let el = h.nextElementSibling, any = false;
+      while (el && el.tagName === "DETAILS") { if (!el.hidden) any = true; el = el.nextElementSibling; }
+      h.hidden = !any;
+    });
+    document.getElementById("faqEmpty").hidden = n > 0;
+    document.getElementById("faqCount").textContent = k ? `${n} câu hỏi khớp` : `${list.length} câu hỏi`;
+  }
+  q.addEventListener("input", run);
+  run();
+</script>
+</body>
+</html>

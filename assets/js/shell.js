@@ -93,7 +93,9 @@ function renderSidebar(active, admin) {
     </nav>
     <div class="nav-foot">
       <a href="terms.html" target="_blank" rel="noopener">${icon("book")}<span>Điều khoản & Tiêu chuẩn</span></a>
-      <a href="index.html">${icon("help")}<span>Trang giới thiệu</span></a>
+      <a href="guide.html" target="_blank" rel="noopener">${icon("compass")}<span>Hướng dẫn sử dụng</span></a>
+      <a href="help.html" target="_blank" rel="noopener">${icon("help")}<span>Trợ giúp</span></a>
+      <a href="index.html">${icon("home")}<span>Trang chủ công khai</span></a>
       <a href="login.html" data-logout>${icon("logout")}<span>Đăng xuất</span></a>
     </div>`;
 }

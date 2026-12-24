@@ -47,20 +47,7 @@
     });
     document.addEventListener("click", () => $$(".dropdown.open").forEach((d) => d.classList.remove("open")));
 
-    // Điều hướng nội bộ (demo): đổi mục đang chọn
-    $$(".nav a[href='#'], .guest-nav a[href='#']").forEach((a) => {
-      a.addEventListener("click", (e) => {
-        e.preventDefault();
-        const box = a.closest(".nav, .guest-nav");
-        $$("a", box).forEach((x) => x.classList.remove("active"));
-        a.classList.add("active");
-        const label = a.textContent.trim();
-        if (label) toast("Mở mục: " + label, "compass");
-        app && app.classList.remove("nav-open");
-      });
-    });
-
-    // Nút demo
+    // Thông báo nhanh (data-toast) và mở / đóng hộp thoại (data-open, data-close)
     document.addEventListener("click", (e) => {
       const t = e.target.closest("[data-toast]");
       if (t) { e.preventDefault(); toast(t.dataset.toast, t.dataset.toastIcon); }

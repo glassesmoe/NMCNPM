@@ -1127,6 +1127,7 @@ a.member:hover { background: var(--bg); }
 .btn-danger-soft:hover { background: #ffe4e6; border-color: #fda4af; }
 .member .btn-danger-soft { white-space: nowrap; }
 .role-banner.rb-closed { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+.role-banner.rb-paused { background: #fff7e6; color: #8a5a00; border-color: #f5d48a; }
 
 /* Tệp đính kèm */
 button.cm-file { width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }

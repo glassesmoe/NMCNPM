@@ -28,15 +28,18 @@ let openedFromLink = false;
 const isLeader = () => myRole === "LEADER";
 const isMember = () => myRole === "MEMBER";
 const isClosed = () => !!project && project.status === "CLOSED";
+const isPaused = () => !!project && project.status === "PAUSED";
+// Công việc bị khoá khi dự án đã đóng hoặc đang tạm dừng (tạm dừng vẫn được bình luận)
+const tasksLocked = () => isClosed() || isPaused();
 const canReport = () => isLeader() || (!myRole && ADMIN);
 function canMove(t, to) {
-  if (isClosed()) return false;
+  if (tasksLocked()) return false;
   if (isLeader()) return true;
   if (isMember()) return t.assigneeUid === ME.uid && t.status !== "done" && to !== "done";
   return false;
 }
-const canDrag = (t) => !isClosed() && (isLeader() || (isMember() && t.assigneeUid === ME.uid && t.status !== "done"));
-const canCreate = () => !isClosed() && (isLeader() || isMember());
+const canDrag = (t) => !tasksLocked() && (isLeader() || (isMember() && t.assigneeUid === ME.uid && t.status !== "done"));
+const canCreate = () => !tasksLocked() && (isLeader() || isMember());
 const leaderIds = () => Object.entries(project.members).filter(([, r]) => r === "LEADER").map(([u]) => u);
 const uname = (u) => (users[u] && users[u].name) || "Người dùng";
 const phases = () => (project && Array.isArray(project.phases) ? project.phases : []);
@@ -91,9 +94,10 @@ async function renderHeader() {
     "": `${icon("shield", "ic-sm")}<span>Bạn đang xem với quyền <b>Quản trị viên hệ thống</b> (chỉ xem, không phải thành viên dự án).</span>`
   }[myRole];
   const closedMsg = `${icon("lock", "ic-sm")}<span>Dự án đã <b>đóng</b> – mọi công việc ở chế độ chỉ xem.${isLeader() ? " Bạn có thể mở lại dự án trong tab <b>Cài đặt</b>." : ""}</span>`;
-  const m = isClosed() ? closedMsg : msg;
+  const pausedMsg = `${icon("clock", "ic-sm")}<span>Dự án đang <b>tạm dừng</b> – không thể thêm, sửa hay kéo thả công việc; mọi người vẫn xem và bình luận được.${isLeader() ? " Bạn có thể tiếp tục dự án trong tab <b>Cài đặt</b>." : ""}</span>`;
+  const m = isClosed() ? closedMsg : isPaused() ? pausedMsg : msg;
   banner.hidden = !m;
-  banner.className = "role-banner " + (isClosed() ? "rb-closed" : myRole === "VIEWER" ? "rb-view" : myRole === "" ? "rb-admin" : "");
+  banner.className = "role-banner " + (isClosed() ? "rb-closed" : isPaused() ? "rb-paused" : myRole === "VIEWER" ? "rb-view" : myRole === "" ? "rb-admin" : "");
   banner.innerHTML = m || "";
 
   renderMembers();
@@ -147,7 +151,7 @@ function taskCard(t) {
   const u = t.assigneeUid ? users[t.assigneeUid] : null;
   const mine = t.assigneeUid === ME.uid;
   const ph = phaseName(t.phaseId);
-  const review = isLeader() && !isClosed() && t.status === "review"
+  const review = isLeader() && !tasksLocked() && t.status === "review"
     ? `<div class="review-actions"><button class="btn btn-sm btn-ghost" data-back="${t.id}">Trả lại</button><button class="btn btn-sm btn-primary" data-approve="${t.id}">${icon("check", "ic-sm")}Duyệt</button></div>` : "";
   return `<article class="task ${pr.cls} ${canDrag(t) ? "" : "readonly"} ${mine ? "is-mine" : ""}" ${canDrag(t) ? 'draggable="true"' : ""} data-id="${t.id}">
     <div class="task-top"><h4>${highlight(t.title, tq())}</h4>${mine ? `<span class="mine-tag">Của tôi</span>` : ""}</div>
@@ -248,7 +252,7 @@ $$("#board .col").forEach((col) => {
 async function moveTask(t, to) {
   if (!t) return;
   if (!canMove(t, to)) {
-    return toast(isClosed() ? "Dự án đã đóng – không thể thay đổi công việc." : isMember() && to === "done" ? "Chỉ trưởng nhóm mới duyệt việc sang Done." : "Bạn không có quyền di chuyển công việc này.", "lock");
+    return toast(isClosed() ? "Dự án đã đóng – không thể thay đổi công việc." : isPaused() ? "Dự án đang tạm dừng – không thể thay đổi công việc." : isMember() && to === "done" ? "Chỉ trưởng nhóm mới duyệt việc sang Done." : "Bạn không có quyền di chuyển công việc này.", "lock");
   }
   const prev = t.status;
   t.status = to; renderTasks();            // cập nhật lạc quan
@@ -308,10 +312,10 @@ function openTask(t, presetStatus) {
   showDueError("");
 
   // Quyền chỉnh trên form
-  const full = !isClosed() && (isLeader() || (!t && isMember()));
-  const statusOnly = !isClosed() && !!t && isMember() && t.assigneeUid === ME.uid && t.status !== "done";
+  const full = !tasksLocked() && (isLeader() || (!t && isMember()));
+  const statusOnly = !tasksLocked() && !!t && isMember() && t.assigneeUid === ME.uid && t.status !== "done";
   ["#fTitle", "#fDesc", "#fPriority", "#fDue", "#fPhase"].forEach((s) => ($(s).disabled = !full));
-  $("#fAssignee").disabled = !isLeader() || isClosed();
+  $("#fAssignee").disabled = !isLeader() || tasksLocked();
   $("#fStatus").disabled = !(full || statusOnly);
   $$("#fStatus option").forEach((o) => { o.disabled = isMember() && (o.value === "done" || (!t && o.value === "review")); });
 
@@ -319,10 +323,10 @@ function openTask(t, presetStatus) {
   $("#tmBadge").innerHTML = t ? `<span class="pill ${STATUS[t.status].pill}">${STATUS[t.status].label}</span>` : "";
   const by = t && t.createdBy ? uname(t.createdBy) : "";
   $("#tmSub").textContent = t ? (by ? `Tạo bởi ${by}` : "") : (isMember() ? "Việc bạn tạo sẽ được giao cho chính bạn." : "Giao việc cho thành viên trong dự án.");
-  $("#tmHint").textContent = isClosed() ? "Dự án đã đóng – chỉ xem. Trưởng nhóm có thể mở lại dự án trong tab Cài đặt." : !t ? (project.endDate ? `Hạn chót tối đa: ${fmtDate(project.endDate)} (hạn chót dự án).` : "") : statusOnly ? "Bạn chỉ có thể đổi trạng thái của việc này (To-Do / In Progress / In Review)." :
+  $("#tmHint").textContent = isClosed() ? "Dự án đã đóng – chỉ xem. Trưởng nhóm có thể mở lại dự án trong tab Cài đặt." : isPaused() ? "Dự án đang tạm dừng – công việc chỉ xem được, bạn vẫn có thể bình luận. Trưởng nhóm có thể tiếp tục dự án trong tab Cài đặt." : !t ? (project.endDate ? `Hạn chót tối đa: ${fmtDate(project.endDate)} (hạn chót dự án).` : "") : statusOnly ? "Bạn chỉ có thể đổi trạng thái của việc này (To-Do / In Progress / In Review)." :
     (!full ? (isMember() ? "Việc này không giao cho bạn nên bạn chỉ xem được." : myRole === "VIEWER" ? "Chế độ chỉ xem." : "") : "");
   $("#tmSave").hidden = !(full || statusOnly);
-  $("#tmDelete").hidden = !(t && isLeader() && !isClosed());
+  $("#tmDelete").hidden = !(t && isLeader() && !tasksLocked());
 
   // Bình luận
   if (unsubComments) { unsubComments(); unsubComments = null; }

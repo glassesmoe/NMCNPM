@@ -49,6 +49,8 @@ service cloud.firestore {
 
     // Dự án ở trạng thái "Đã đóng" thì công việc và bình luận chỉ đọc
     function notClosed(pid) { return projectData(pid).get('status', 'ACTIVE') != 'CLOSED'; }
+    // Dự án "Tạm dừng": khoá công việc (thêm / sửa / xoá / kéo thả) nhưng vẫn cho bình luận và tệp
+    function tasksOpen(pid) { return notClosed(pid) && projectData(pid).get('status', 'ACTIVE') != 'PAUSED'; }
 
     // Chỉ gỡ người thực hiện (dùng khi xoá thành viên / thành viên rời dự án) – được phép cả khi dự án đã đóng
     function unassignOnly() {
@@ -145,7 +147,7 @@ service cloud.firestore {
         allow read: if active() && (roleOf(pid) != '' || isAdmin());
 
         // LEADER tạo mọi việc; MEMBER chỉ tự tạo việc giao cho mình
-        allow create: if active() && notClosed(pid) && validDue(pid) && (
+        allow create: if active() && tasksOpen(pid) && validDue(pid) && (
           roleOf(pid) == 'LEADER'
           || (roleOf(pid) == 'MEMBER'
             && request.resource.data.assigneeUid == uid()
@@ -155,16 +157,16 @@ service cloud.firestore {
         // LEADER sửa tất cả (kể cả nghiệm thu → done);
         // MEMBER chỉ đổi trạng thái việc của mình giữa todo / progress / review
         allow update: if active() && (
-          (roleOf(pid) == 'LEADER' && (unassignOnly() || (notClosed(pid) && validDue(pid))))
+          (roleOf(pid) == 'LEADER' && (unassignOnly() || (tasksOpen(pid) && validDue(pid))))
           || (roleOf(pid) == 'MEMBER'
             && resource.data.assigneeUid == uid()
             && (unassignOnly()
-              || (notClosed(pid)
+              || (tasksOpen(pid)
                 && changed().hasOnly(['status', 'updatedAt', 'updatedBy'])
                 && resource.data.status != 'done'
                 && request.resource.data.status in ['todo', 'progress', 'review']))));
 
-        allow delete: if active() && (roleOf(pid) == 'LEADER' || isAdmin());
+        allow delete: if active() && ((roleOf(pid) == 'LEADER' && (tasksOpen(pid) || deletingProject(pid))) || isAdmin());
 
         // ---------- Bình luận & đính kèm link ----------
         match /comments/{cid} {

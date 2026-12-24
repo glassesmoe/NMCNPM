@@ -23,11 +23,6 @@ export const RULE = Object.fromEntries(RULES.map((r) => [r.code, r]));
 export const ruleLabel = (code) => (RULE[code] ? `${code} · ${RULE[code].title}` : code || "—");
 
 // Thang xử lý theo số lần vi phạm (cảnh cáo còn hiệu lực)
-export const PENALTIES = [
-  { n: 1, text: "Gỡ nội dung + Cảnh cáo lần 1" },
-  { n: 2, text: "Gỡ nội dung + Cảnh cáo lần 2 + Khoá 7 ngày" },
-  { n: 3, text: "Khoá tài khoản vĩnh viễn" }
-];
 export function suggestAction(prevStrikes, sev) {
   if (sev >= 3) return { warn: true, banDays: prevStrikes >= 1 ? -1 : 30 };
   const n = prevStrikes + 1;

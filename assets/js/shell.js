@@ -6,6 +6,7 @@ import { currentUser, isConfigured, isAdmin, displayName, initials, logout } fro
 import { ensureUserDoc, getMyUserDoc, watchMyProjects, watchMyInvites, watchNotifications, watchAnnouncements, markRead, markAllRead, clearNotifications, ROLES, tsMillis,
   isBannedNow, acceptTerms, submitReport, watchMyWarnings, markWarningsSeen, appealWarning } from "./data.js";
 import { RULES, RULE, ruleLabel, TERMS_VERSION, checkText, describeHits } from "./moderation.js";
+import { initRouter } from "./router.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const icon = (n, cls) => `<span class="ic ${cls || ""}" data-icon="${n}"></span>`;
@@ -92,9 +93,9 @@ function renderSidebar(active, admin) {
       <div class="nav-projects" data-nav-projects><div class="nav-empty">Đang tải...</div></div>
     </nav>
     <div class="nav-foot">
-      <a href="terms.html" target="_blank" rel="noopener">${icon("book")}<span>Điều khoản & Tiêu chuẩn</span></a>
-      <a href="guide.html" target="_blank" rel="noopener">${icon("compass")}<span>Hướng dẫn sử dụng</span></a>
-      <a href="help.html" target="_blank" rel="noopener">${icon("help")}<span>Trợ giúp</span></a>
+      <a href="terms.html">${icon("book")}<span>Điều khoản & Tiêu chuẩn</span></a>
+      <a href="guide.html">${icon("compass")}<span>Hướng dẫn sử dụng</span></a>
+      <a href="help.html">${icon("help")}<span>Trợ giúp</span></a>
       <a href="index.html">${icon("home")}<span>Trang chủ công khai</span></a>
       <a href="login.html" data-logout>${icon("logout")}<span>Đăng xuất</span></a>
     </div>`;
@@ -176,6 +177,7 @@ export async function initShell(opts = {}) {
   side.innerHTML = renderSidebar(opts.active, admin);
   top.innerHTML = renderTopbar(user, admin, opts.topbarSlot);
   paint(side); paint(top);
+  initRouter(); // mở các trang thông tin ngay trong tab hiện tại, giữ nguyên trạng thái trang đang làm
 
   // Thu gọn / mở sidebar
   top.querySelector("[data-toggle-sidebar]").addEventListener("click", () => {

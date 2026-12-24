@@ -73,6 +73,13 @@
     });
   }
 
+  /* Trang thông tin mở từ menu dùng chung lịch sử với trang ứng dụng (router.js). Nếu đã tải lại (F5) ở đó
+     thì trình duyệt chỉ đổi địa chỉ khi bấm Back / Forward → tải đúng trang của địa chỉ mới. */
+  const loaded = location.pathname + location.search;
+  window.addEventListener("popstate", () => {
+    if (!window.TMRouter && location.pathname + location.search !== loaded) location.reload();
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
     initShell();
     initTabs();

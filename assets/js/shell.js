@@ -83,7 +83,7 @@ export async function askLogout() {
 function renderSidebar(active, admin) {
   return `
     <div class="sidebar-brand">
-      <a href="dashboard.html" class="logo"><span class="logo-mark">${icon("logo")}</span><span class="logo-name">TaskManager</span><span class="mvp">MVP</span></a>
+      <a href="dashboard.html" class="logo"><span class="logo-mark">${icon("logo")}</span><span class="logo-name">TaskManager</span></a>
     </div>
     <nav class="nav">
       <a href="dashboard.html" class="${active === "dashboard" ? "active" : ""}">${icon("home")}<span>Tổng quan</span></a>
@@ -202,7 +202,7 @@ export async function initShell(opts = {}) {
       const act = opts.active === "project:" + p.id ? "active" : "";
       return `<a href="project.html?id=${encodeURIComponent(p.id)}" class="nav-proj ${act}" title="${esc(p.name)}">
         <span class="np-dot thumb ${cv.cls}">${esc((p.name || "?").trim()[0] || "?").toUpperCase()}</span>
-        <span class="np-name">${esc(p.name)}</span><span class="np-role r-${role}">${role ? ROLES[role].label : ""}</span></a>`;
+        <span class="np-text"><span class="np-name">${esc(p.name)}</span><small class="np-role r-${role}">${role ? ROLES[role].label : ""}</small></span></a>`;
     }).join("") : `<div class="nav-empty">Chưa có dự án nào.</div>`;
     if (opts.onProjects) opts.onProjects(list);
   }, (err) => { navBox.innerHTML = `<div class="nav-empty">Không tải được dự án.</div>`; console.error(err); if (opts.onError) opts.onError(err); });

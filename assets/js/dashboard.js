@@ -41,6 +41,7 @@ function renderStats() {
   $("#stMine").textContent = open.length;
   $("#stMineSub").innerHTML = `<b>${mine.filter((t) => t.status === "review").length}</b> việc đang chờ duyệt`;
   $("#stLate").textContent = late.length;
+  $("#stLate").closest(".stat").classList.toggle("is-alert", late.length > 0);
   $("#stRate").textContent = rate + "%";
   $("#stRateBar").style.width = rate + "%";
   $("#helloSub").textContent = projects.length

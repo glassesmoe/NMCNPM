@@ -16,7 +16,7 @@
 
   --ink: #1d1537;
   --ink-2: #3b335a;
-  --muted: #7a7296;
+  --muted: #625a80;
   --line: #ebe4f7;
   --bg: #faf7ff;
   --card: #ffffff;
@@ -1315,3 +1315,40 @@ mark { background: #fff1a8; color: inherit; border-radius: 3px; padding: 0 1px; 
   .about-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) { .doc-links { margin-left: 4px; gap: 0; } .doc-links a { padding: 6px 6px; font-size: 12px; } .guest-top:has(.doc-links) .logo-name, .guest-top .logo .mvp { display: none; } .terms-hero h1 { font-size: 21px; } .terms-hero .stat-icon { display: none; } }
+
+
+/* ---------- Tinh chỉnh giao diện (12/2026) ---------- */
+.pill-teal { background: #d9f4f1; color: #0b7f74; }
+/* thẻ thống kê "Quá hạn" nổi bật khi có việc trễ */
+.stat.is-alert { border-color: #f3a3b6; background: #fff5f8; }
+.stat.is-alert .stat-value { color: var(--red); }
+/* thẻ công việc: bỏ viền màu trùng với nhãn ưu tiên */
+.task, .task.p-high, .task.p-mid, .task.p-low { border-left: 1px solid var(--line); }
+.task-foot { gap: 8px; }
+.task-foot .person { min-width: 0; flex: 1; }
+.task-foot .pn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-foot .pill { flex: none; }
+/* thanh bên: vai trò nằm dưới tên dự án */
+.np-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.np-text .np-role { padding: 0; background: none !important; font-size: 11px; font-weight: 500; color: var(--muted); }
+.np-text .np-role.r-LEADER { color: var(--primary); }
+.np-text .np-role.r-MEMBER { color: #0b7f74; }
+.nav a.nav-proj.active .np-text .np-role { color: rgba(255,255,255,.85); }
+.app.collapsed .np-text { display: none; }
+/* bộ lọc gọn trên một hàng */
+.toolbar .select { height: 38px; font-size: 13px; padding: 0 30px 0 12px; background-position: right 10px center; }
+.toolbar .search { height: 38px; min-width: 160px; }
+.tabs-row .toolbar .search { width: 200px !important; flex: 0 1 200px; }
+/* nhãn chữ trên nền nhạt: tăng độ tương phản */
+.pill-blue { color: #2559cc; }
+.pill-amber { color: #9a6200; }
+.pill-gray { color: #5b5476; }
+/* ô chọn ngày luôn hiện dd/mm/yyyy */
+.date-wrap { position: relative; display: block; }
+.date-wrap > input[type="date"] { color: transparent; width: 100%; }
+.date-wrap > input[type="date"]::-webkit-datetime-edit { color: transparent; }
+.date-wrap > .date-text { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 14px; color: var(--ink); }
+.date-wrap > .date-text.empty { color: var(--muted); }
+/* trang chủ: phần giới thiệu gọn hơn để danh sách dự án công khai hiện sớm */
+.hero { padding: 28px 32px; margin-bottom: 22px; }
+.hero-art { height: 260px; }

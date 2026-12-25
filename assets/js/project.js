@@ -147,6 +147,9 @@ function renderTaskInfo() {
 }
 const phaseName = (id) => (phases().find((p) => p.id === id) || {}).name || "";
 
+// Tên ngắn trên thẻ công việc: tên dài chỉ giữ hai chữ cuối (vd. "Văn An")
+function shortName(n) { const w = String(n || "").trim().split(/\s+/); return n && n.length > 10 && w.length > 2 ? w.slice(-2).join(" ") : n; }
+
 function taskCard(t) {
   const pr = PRIORITY[t.priority] || PRIORITY.mid;
   const late = isOverdue(t);
@@ -160,7 +163,7 @@ function taskCard(t) {
     ${ph ? `<span class="phase-tag">${icon("flag", "ic-xs")}${esc(ph)}</span>` : ""}
     ${t.description ? `<p class="desc">${esc(t.description.length > 90 ? t.description.slice(0, 90) + "…" : t.description)}</p>` : ""}
     <div class="row ${late ? "overdue" : ""}">${icon("calendar", "ic-sm")}<span>${t.due ? "Hạn chót: " + fmtDate(t.due) : "Không có hạn"}${late ? " · Quá hạn" : ""}</span></div>
-    <div class="task-foot"><span class="person">${u ? avatar(u) + esc(u.name) : `<span class="muted">Chưa giao</span>`}</span><span class="pill ${pr.pill}">${pr.label}</span></div>
+    <div class="task-foot"><span class="person">${u ? avatar(u) + `<span class="pn" title="${esc(u.name)}">${esc(shortName(u.name))}</span>` : `<span class="muted">Chưa giao</span>`}</span><span class="pill ${pr.pill}">${pr.label}</span></div>
     ${review}
   </article>`;
 }
@@ -197,6 +200,7 @@ function renderStats() {
   $("#sDoing").textContent = tasks.filter((t) => t.status === "progress").length;
   $("#sReview").textContent = tasks.filter((t) => t.status === "review").length;
   $("#sLate").textContent = tasks.filter(isOverdue).length;
+  $("#sLate").closest(".stat").classList.toggle("is-alert", tasks.filter(isOverdue).length > 0);
   $("#sPct").textContent = pct + "%";
   $("#sBar").style.width = pct + "%";
   $("#sDone").textContent = `${done}/${total} việc hoàn thành`;

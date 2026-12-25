@@ -5,6 +5,29 @@
 (function () {
   "use strict";
 
+  /* Ô chọn ngày: trình duyệt hiển thị theo ngôn ngữ máy (vd. 12/28/2026);
+     phủ một lớp chữ dd/mm/yyyy để mọi nơi trong website cùng một định dạng. */
+  function initDates() {
+    const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    document.querySelectorAll('input[type="date"]').forEach((inp) => {
+      if (inp.dataset.dateFmt) return;
+      inp.dataset.dateFmt = "1";
+      const wrap = document.createElement("span"); wrap.className = "date-wrap";
+      inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+      const txt = document.createElement("span"); txt.className = "date-text"; wrap.appendChild(txt);
+      const sync = () => {
+        const v = desc.get.call(inp);
+        if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) { const [y, m, d] = v.split("-"); txt.textContent = d + "/" + m + "/" + y; txt.classList.remove("empty"); }
+        else { txt.textContent = "dd/mm/yyyy"; txt.classList.add("empty"); }
+      };
+      Object.defineProperty(inp, "value", { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); sync(); } });
+      ["input", "change", "blur"].forEach((ev) => inp.addEventListener(ev, sync));
+      inp.addEventListener("click", () => { try { inp.showPicker && inp.showPicker(); } catch (_) {} });
+      if (inp.form) inp.form.addEventListener("reset", () => setTimeout(sync, 0));
+      sync();
+    });
+  }
+
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const icon = (n, cls) => `<span class="ic ${cls || ""}" data-icon="${n}"></span>`;
@@ -84,5 +107,6 @@
     initShell();
     initTabs();
     paint();
+    initDates();
   });
 })();

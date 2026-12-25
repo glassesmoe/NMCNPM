@@ -18,12 +18,12 @@ export const db = isConfigured ? getFirestore(app) : null;
 /* ---------- Hằng số ---------- */
 export const ROLES = {
   LEADER: { label: "Trưởng nhóm", pill: "pill-purple", icon: "target" },
-  MEMBER: { label: "Thành viên", pill: "pill-blue", icon: "kanban" },
+  MEMBER: { label: "Thành viên", pill: "pill-teal", icon: "kanban" },
   VIEWER: { label: "Người xem", pill: "pill-gray", icon: "eye" }
 };
 export const STATUS = {
   todo: { label: "To-Do", color: "#a99fc4", pill: "pill-gray" },
-  progress: { label: "In Progress", color: "#8b3dff", pill: "pill-purple" },
+  progress: { label: "In Progress", color: "#3d7bff", pill: "pill-blue" },
   review: { label: "In Review", color: "#f2a20c", pill: "pill-amber" },
   done: { label: "Done", color: "#16b27c", pill: "pill-green" }
 };
@@ -33,7 +33,7 @@ export const PRIORITY = {
   low: { label: "Thấp", pill: "pill-green", cls: "p-low" }
 };
 export const PROJECT_STATUS = {
-  ACTIVE: { label: "Đang thực hiện", pill: "pill-purple" },
+  ACTIVE: { label: "Đang thực hiện", pill: "pill-blue" },
   PAUSED: { label: "Tạm dừng", pill: "pill-amber" },
   CLOSED: { label: "Đã đóng", pill: "pill-gray" }
 };

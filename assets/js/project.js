@@ -69,9 +69,11 @@ async function renderHeader() {
   cover.innerHTML = icon(cv.icon, "ic-lg");
   $("#crumbName").textContent = p.name;
   $("#pName").textContent = p.name;
-  $("#pRole").innerHTML = myRole ? rolePill(myRole) : `<span class="pill pill-red">Quản trị viên (chỉ xem)</span>`;
+  $("#pRole").innerHTML = myRole ? "" : `<span class="pill pill-red">Quản trị viên (chỉ xem)</span>`;
   const st = PROJECT_STATUS[p.status] || PROJECT_STATUS.ACTIVE;
-  $("#pStatus").innerHTML = `<span class="pill ${st.pill} no-dot">${st.label}</span>${p.isPublic ? ' <span class="pill pill-green no-dot">Công khai</span>' : ""}`;
+  $("#pStatus").innerHTML = `<span class="pill ${st.pill} no-dot">${st.label}</span>`;
+  const meta = [myRole ? ROLES[myRole].label : "", p.isPublic ? "Công khai" : ""].filter(Boolean).join(" · ");
+  $("#pMeta").textContent = meta; $("#pMeta").hidden = !meta;
   $("#pDesc").textContent = p.description || "Chưa có mô tả.";
   const late = p.endDate && p.endDate < todayISO() && p.status !== "CLOSED";
   $("#pDates").innerHTML = `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}${late ? ' <span class="late">· Đã quá hạn</span>' : ""}`;
@@ -87,7 +89,7 @@ async function renderHeader() {
   $("#tabReport").hidden = !canReport();
   $("#inviteBox").hidden = !isLeader();
   $("#btnLeave").hidden = !myRole;
-  $("#btnLeaveTop").hidden = !myRole;
+  $("#btnLeaveTop").hidden = true; // nút Rời dự án chỉ đặt ở tab Thành viên
 
   const banner = $("#roleBanner");
   const msg = {

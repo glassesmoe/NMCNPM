@@ -80,7 +80,7 @@ function renderProjects() {
     return `<a class="proj" href="project.html?id=${encodeURIComponent(p.id)}">
       <span class="cover thumb ${cv.cls}">${icon(cv.icon, "ic-lg")}</span>
       <div>
-        <h3>${highlight(p.name, text)} ${rolePill(p.members[ME.uid])}${p.isPublic ? ' <span class="pill pill-green no-dot">Công khai</span>' : ""}</h3>
+        <h3>${highlight(p.name, text)} <span class="head-meta">${[ROLES[p.members[ME.uid]] ? ROLES[p.members[ME.uid]].label : "", p.isPublic ? "Công khai" : ""].filter(Boolean).join(" · ")}</span></h3>
         <p>${p.description ? highlight(p.description, text) : "Chưa có mô tả."}</p>
         ${taskHit(p).length ? `<div class="hit-row">${icon("check-square", "ic-xs")}${taskHit(p).map((t) => highlight(t.title, text)).join(" · ")}</div>` : ""}
         <div class="meta-row">${icon("users", "ic-xs")}${p.memberIds.length} thành viên · ${icon("check-square", "ic-xs")}${n} công việc</div>

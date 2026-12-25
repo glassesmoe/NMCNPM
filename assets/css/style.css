@@ -1352,3 +1352,20 @@ mark { background: #fff1a8; color: inherit; border-radius: 3px; padding: 0 1px; 
 /* trang chủ: phần giới thiệu gọn hơn để danh sách dự án công khai hiện sớm */
 .hero { padding: 28px 32px; margin-bottom: 22px; }
 .hero-art { height: 260px; }
+
+/* ---------- Phân cấp chính – phụ: mỗi trang chỉ một điểm đậm là nút hành động chính ---------- */
+.nav a.active, .guest-nav a.active { background: var(--primary-50); color: var(--primary); box-shadow: none; font-weight: 600; }
+.nav a.active .count { background: var(--primary-100); color: var(--primary); }
+.nav a.nav-proj.active .np-text .np-role { color: var(--primary); }
+.nav a.nav-proj.active .np-role { background: none; color: var(--primary); }
+.stat.featured { background: #fff; border: 1px solid var(--line); color: var(--ink); }
+.stat.featured::after { display: none; }
+.stat.featured .stat-label, .stat.featured .stat-trend { color: var(--muted); }
+.stat.featured .stat-trend b { color: var(--ink); }
+.stat.featured .stat-value { color: var(--primary); }
+.stat.featured .progress { background: var(--primary-50); }
+.stat.featured .progress > span { background: var(--grad); }
+.stat .stat-icon, .stat .stat-icon.pink, .stat .stat-icon.green, .stat .stat-icon.amber, .stat .stat-icon.red, .stat .stat-icon.blue, .stat.featured .stat-icon { background: #f3f1f8; color: #8a83a3; }
+.stat.is-alert .stat-icon { background: var(--red-100); color: var(--red); }
+.head-meta { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; vertical-align: middle; }
+.phase-tag { color: var(--muted); background: #f3f1f8; font-weight: 500; }

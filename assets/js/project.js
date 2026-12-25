@@ -39,6 +39,8 @@ function canMove(t, to) {
   return false;
 }
 const canDrag = (t) => !tasksLocked() && (isLeader() || (isMember() && t.assigneeUid === ME.uid && t.status !== "done"));
+// Thành viên được sửa / xoá việc do chính mình tạo khi việc còn ở To-Do hoặc In Progress
+const ownEditable = (t) => !!t && !tasksLocked() && isMember() && t.createdBy === ME.uid && t.assigneeUid === ME.uid && ["todo", "progress"].includes(t.status);
 const canCreate = () => !tasksLocked() && (isLeader() || isMember());
 const leaderIds = () => Object.entries(project.members).filter(([, r]) => r === "LEADER").map(([u]) => u);
 const uname = (u) => (users[u] && users[u].name) || "Người dùng";
@@ -314,8 +316,9 @@ function openTask(t, presetStatus) {
   showDueError("");
 
   // Quyền chỉnh trên form
-  const full = !tasksLocked() && (isLeader() || (!t && isMember()));
-  const statusOnly = !tasksLocked() && !!t && isMember() && t.assigneeUid === ME.uid && t.status !== "done";
+  const own = ownEditable(t);
+  const full = !tasksLocked() && (isLeader() || (!t && isMember()) || own);
+  const statusOnly = !tasksLocked() && !!t && !own && isMember() && t.assigneeUid === ME.uid && t.status !== "done";
   ["#fTitle", "#fDesc", "#fPriority", "#fDue", "#fPhase"].forEach((s) => ($(s).disabled = !full));
   $("#fAssignee").disabled = !isLeader() || tasksLocked();
   $("#fStatus").disabled = !(full || statusOnly);
@@ -325,10 +328,10 @@ function openTask(t, presetStatus) {
   $("#tmBadge").innerHTML = t ? `<span class="pill ${STATUS[t.status].pill}">${STATUS[t.status].label}</span>` : "";
   const by = t && t.createdBy ? uname(t.createdBy) : "";
   $("#tmSub").textContent = t ? (by ? `Tạo bởi ${by}` : "") : (isMember() ? "Việc bạn tạo sẽ được giao cho chính bạn." : "Giao việc cho thành viên trong dự án.");
-  $("#tmHint").textContent = isClosed() ? "Dự án đã đóng – chỉ xem. Trưởng nhóm có thể mở lại dự án trong tab Cài đặt." : isPaused() ? "Dự án đang tạm dừng – công việc chỉ xem được, bạn vẫn có thể bình luận. Trưởng nhóm có thể tiếp tục dự án trong tab Cài đặt." : !t ? (project.endDate ? `Hạn chót tối đa: ${fmtDate(project.endDate)} (hạn chót dự án).` : "") : statusOnly ? "Bạn chỉ có thể đổi trạng thái của việc này (To-Do / In Progress / In Review)." :
+  $("#tmHint").textContent = isClosed() ? "Dự án đã đóng – chỉ xem. Trưởng nhóm có thể mở lại dự án trong tab Cài đặt." : isPaused() ? "Dự án đang tạm dừng – công việc chỉ xem được, bạn vẫn có thể bình luận. Trưởng nhóm có thể tiếp tục dự án trong tab Cài đặt." : !t ? (project.endDate ? `Hạn chót tối đa: ${fmtDate(project.endDate)} (hạn chót dự án).` : "") : own ? "Bạn tạo việc này nên có thể sửa hoặc xoá khi việc còn ở To-Do hoặc In Progress." : statusOnly ? "Bạn chỉ có thể đổi trạng thái của việc này (To-Do / In Progress / In Review)." :
     (!full ? (isMember() ? "Việc này không giao cho bạn nên bạn chỉ xem được." : myRole === "VIEWER" ? "Chế độ chỉ xem." : "") : "");
   $("#tmSave").hidden = !(full || statusOnly);
-  $("#tmDelete").hidden = !(t && isLeader() && !tasksLocked());
+  $("#tmDelete").hidden = !(t && !tasksLocked() && (isLeader() || own));
 
   // Bình luận
   if (unsubComments) { unsubComments(); unsubComments = null; }
@@ -562,7 +565,7 @@ $("#taskForm").addEventListener("submit", async (e) => {
     title, description: $("#fDesc").value, assigneeUid: $("#fAssignee").value || null,
     status: $("#fStatus").value, priority: $("#fPriority").value, due: $("#fDue").value, phaseId: $("#fPhase").value
   };
-  const full = isLeader() || (!editing && isMember());
+  const full = isLeader() || (!editing && isMember()) || ownEditable(editing);
   if (full) { const err = dueError(data.due, editing ? editing.due : ""); showDueError(err); if (err) return $("#fDue").focus(); }
   if (full && !(await screenText(title + "\n" + data.description, "công việc")).ok) return;
   btn.disabled = true;
@@ -584,6 +587,16 @@ $("#taskForm").addEventListener("submit", async (e) => {
         notify(ME, [before.assigneeUid], { projectId: PID, taskId: before.id, type: "approve", text: `đã duyệt công việc “${data.title}” sang Done` });
         logActivity(PID, ME, "approve", `đã duyệt “${data.title}” sang Done`);
       } else logActivity(PID, ME, "edit", `đã cập nhật công việc “${data.title}”`);
+    } else if (ownEditable(editing)) {
+      const before = editing;
+      const info = { title: data.title, description: data.description.trim(), priority: data.priority, due: data.due, phaseId: data.phaseId };
+      const infoChanged = Object.keys(info).some((k) => (info[k] || "") !== (before[k] || ""));
+      if (infoChanged) {
+        await updateTask(PID, before.id, ME, info);
+        logActivity(PID, ME, "edit", `đã cập nhật công việc “${data.title}”`);
+      }
+      if (data.status !== before.status) await moveTask({ ...before, ...info }, data.status);
+      else toast("Đã lưu công việc", "check-circle");
     } else if (data.status !== editing.status) {
       await moveTask(editing, data.status);
     }

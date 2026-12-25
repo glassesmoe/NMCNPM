@@ -70,6 +70,18 @@ service cloud.firestore {
     // Dự án đang được xoá (Trưởng nhóm đã bấm "Xoá dự án") – cho phép dọn dữ liệu con kể cả khi đã đóng
     function deletingProject(pid) { return projectData(pid).get('deleting', false) == true; }
     // Người có quyền xoá: chủ dữ liệu hoặc Trưởng nhóm, khi dự án chưa đóng (hoặc đang xoá dự án); Admin luôn được xoá
+    // Thành viên tự tạo công việc (và đang thực hiện nó) được sửa / xoá khi việc còn ở To-Do hoặc In Progress
+    function ownTaskOpen(pid, t) {
+      return roleOf(pid) == 'MEMBER' && tasksOpen(pid)
+        && t.get('createdBy', '') == uid() && t.get('assigneeUid', '') == uid()
+        && t.get('status', '') in ['todo', 'progress'];
+    }
+    function ownTaskOpenById(pid, tid) {
+      return tid is string && tid != ''
+        && exists(/databases/$(database)/documents/projects/$(pid)/tasks/$(tid))
+        && ownTaskOpen(pid, get(/databases/$(database)/documents/projects/$(pid)/tasks/$(tid)).data);
+    }
+
     function canRemove(pid, ownerUid) {
       return ((ownerUid == uid() || roleOf(pid) == 'LEADER') && (notClosed(pid) || deletingProject(pid))) || isAdmin();
     }
@@ -176,9 +188,14 @@ service cloud.firestore {
               || (tasksOpen(pid)
                 && changed().hasOnly(['status', 'updatedAt', 'updatedBy'])
                 && resource.data.status != 'done'
-                && request.resource.data.status in ['todo', 'progress', 'review']))));
+                && request.resource.data.status in ['todo', 'progress', 'review'])))
+          // MEMBER sửa thông tin việc do chính mình tạo khi việc còn ở To-Do / In Progress
+          || (ownTaskOpen(pid, resource.data)
+            && validDue(pid) && dueKeptOrFresh()
+            && changed().hasOnly(['title', 'description', 'priority', 'due', 'phaseId', 'updatedAt', 'updatedBy'])));
 
-        allow delete: if active() && ((roleOf(pid) == 'LEADER' && (tasksOpen(pid) || deletingProject(pid))) || isAdmin());
+        allow delete: if active() && ((roleOf(pid) == 'LEADER' && (tasksOpen(pid) || deletingProject(pid))) || isAdmin()
+          || ownTaskOpen(pid, resource.data));
 
         // ---------- Bình luận & đính kèm link ----------
         match /comments/{cid} {
@@ -201,7 +218,7 @@ service cloud.firestore {
             && changed().hasOnly(['files'])
             && request.resource.data.files is list
             && request.resource.data.files.size() < resource.data.get('files', []).size();
-          allow delete: if active() && canRemove(pid, resource.data.authorUid);
+          allow delete: if active() && (canRemove(pid, resource.data.authorUid) || ownTaskOpenById(pid, tid));
         }
       }
 
@@ -214,7 +231,7 @@ service cloud.firestore {
           && request.resource.data.name is string && request.resource.data.name.size() <= 200
           && request.resource.data.size is int && request.resource.data.size <= 5242880
           && request.resource.data.chunks is int && request.resource.data.chunks <= 12;
-        allow delete: if active() && canRemove(pid, resource.data.uploaderUid);
+        allow delete: if active() && (canRemove(pid, resource.data.uploaderUid) || ownTaskOpenById(pid, resource.data.get('taskId', '')));
 
         match /chunks/{cid} {
           allow read: if active() && (roleOf(pid) != '' || isAdmin());
@@ -222,7 +239,8 @@ service cloud.firestore {
             && roleOf(pid) in ['LEADER', 'MEMBER']
             && request.resource.data.uploaderUid == uid()
             && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
-          allow delete: if active() && canRemove(pid, resource.data.uploaderUid);
+          allow delete: if active() && (canRemove(pid, resource.data.uploaderUid)
+            || ownTaskOpenById(pid, get(/databases/$(database)/documents/projects/$(pid)/files/$(fid)).data.get('taskId', '')));
         }
       }
 

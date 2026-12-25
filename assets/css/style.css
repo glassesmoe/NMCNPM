@@ -1477,3 +1477,8 @@ mark { background: #fff1a8; color: inherit; border-radius: 3px; padding: 0 1px; 
 @media (max-width: 1100px) { .home-body { grid-template-columns: 210px minmax(0, 1fr); } .gs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .home-body { grid-template-columns: 1fr; } .hero-search { padding: 22px; } .hero-search h1 { font-size: 24px; } }
 .gs-grid .gi { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-50); color: var(--primary); flex: none; }
+/* Tab không xuống dòng; màn hình hẹp thì cuộn ngang */
+.tabs-row .tabs { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.tabs-row .tabs::-webkit-scrollbar { display: none; }
+.tabs .tab { white-space: nowrap; flex: none; }
+.tabs-row .tabs { padding-bottom: 1px; margin-bottom: -1px; }

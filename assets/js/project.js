@@ -151,8 +151,9 @@ function renderTaskInfo() {
   if (c) c.onclick = () => { $("#tSearch").value = ""; ["#tWho", "#tPrio", "#tStatusF", "#tDueF"].forEach((s) => ($(s).value = "all")); renderTasks(); };
 }
 
-// Tên ngắn trên thẻ công việc: tên dài chỉ giữ hai chữ cuối (vd. "Văn An")
-function shortName(n) { const w = String(n || "").trim().split(/\s+/); return n && n.length > 10 && w.length > 2 ? w.slice(-2).join(" ") : n; }
+// Tên ngắn trên thẻ công việc: họ tên người Việt dài chỉ giữ hai chữ cuối (vd. "Văn An"); tên khác giữ nguyên, quá dài thì cắt bằng dấu …
+const HO = ["nguyễn","trần","lê","phạm","hoàng","huỳnh","phan","vũ","võ","đặng","bùi","đỗ","hồ","ngô","dương","lý","đinh","trương","mai","lâm","tô","đoàn","cao","châu","hà","tạ","lưu","kiều","quách","thái"];
+function shortName(n) { const w = String(n || "").trim().split(/\s+/); return n && n.length > 10 && w.length > 2 && HO.includes(w[0].toLowerCase()) ? w.slice(-2).join(" ") : n; }
 
 function taskCard(t) {
   const pr = PRIORITY[t.priority] || PRIORITY.mid;

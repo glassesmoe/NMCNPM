@@ -47,20 +47,12 @@ function render(p) {
       const late = t.due && t.status !== "done" && t.due < today;
       return `<article class="task readonly ${pr.cls}">
         <div class="task-top"><h4>${esc(t.title)}</h4></div>
-        ${t.phase ? `<span class="phase-tag">${ic("flag", "ic-xs")}${esc(t.phase)}</span>` : ""}
         <div class="row ${late ? "overdue" : ""}">${ic("calendar", "ic-sm")}<span>${t.due ? "Hạn chót: " + fmtDate(t.due) : "Không có hạn"}${late ? " · Quá hạn" : ""}</span></div>
         <div class="task-foot"><span class="person">${t.assignee ? `<span class="avatar c${(hash(t.assignee) % 5) + 1}">${esc(initials(t.assignee))}</span>${esc(t.assignee)}` : '<span class="muted">Chưa giao</span>'}</span><span class="pill ${pr.pill}">${pr.label}</span></div>
       </article>`;
     }).join("") || `<div class="col-empty">Chưa có công việc</div>`;
   });
 
-  const ph = (p.phases || []).slice().sort((a, b) => (a.due || "").localeCompare(b.due || ""));
-  $("#pvPhases").innerHTML = ph.map((x) => {
-    const v = x.total ? Math.round(x.done / x.total * 100) : 0;
-    const cls = x.total && v === 100 ? "done" : x.done > 0 ? "doing" : "";
-    return `<li class="${cls}"><span class="node">${ic("check", "ic-xs")}</span><div><b>${esc(x.name)}</b><small>${x.due ? fmtDate(x.due) : "Chưa đặt hạn"} · ${x.done}/${x.total} việc</small></div><div class="pct"><div class="progress thin"><span style="width:${v}%"></span></div><em>${v}%</em></div></li>`;
-  }).join("");
-  $("#pvPhasesHint").textContent = ph.length ? "" : "Dự án chưa chia giai đoạn.";
   const up = p.updatedAt && p.updatedAt.toDate ? p.updatedAt.toDate().toLocaleString("vi-VN") : "";
   $("#pvUpdated").textContent = up ? `Cập nhật lần cuối: ${up}` : "";
 

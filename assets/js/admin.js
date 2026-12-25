@@ -254,7 +254,7 @@ function renderMod() {
     }).join("") || `<div class="empty">Không có khiếu nại nào đang chờ.</div>`;
   } else {
     const openKeys = new Set(open.map((g) => g.key));
-    box.innerHTML = `<div class="scan-head"><div><b>Quét nội dung đã chia sẻ</b><p class="muted small-text">Dùng bộ lọc tiêu chuẩn cộng đồng để rà soát toàn bộ bình luận, link, tên tệp, tên & mô tả dự án, tên công việc, giai đoạn và tên người dùng.</p></div>
+    box.innerHTML = `<div class="scan-head"><div><b>Quét nội dung đã chia sẻ</b><p class="muted small-text">Dùng bộ lọc tiêu chuẩn cộng đồng để rà soát toàn bộ bình luận, link, tên tệp, tên & mô tả dự án, tên công việc và tên người dùng.</p></div>
       <button class="btn btn-primary btn-sm" id="btnScan" ${scanning ? "disabled" : ""}>${icon("search", "ic-sm")}${scanning ? "Đang quét..." : scanHits ? "Quét lại" : "Bắt đầu quét"}</button></div>` +
       (scanHits ? (scanHits.length ? scanHits.map((h, i) => (mt !== "all" && h.target.type !== mt) || (mr !== "all" && h.code !== mr) || !matches(mq, h.target.projectName, h.target.targetName, h.target.excerpt, h.target.taskTitle) ? "" : `<div class="mod-card sev-${h.level === "block" ? 3 : 1}">${targetHtml(h.target, h.target.type)}
         <div class="mod-side"><span class="pill ${h.level === "block" ? "pill-red" : "pill-amber"} no-dot">${h.level === "block" ? "Vi phạm rõ ràng" : "Cần xem xét"}</span>
@@ -293,7 +293,7 @@ async function runScan() {
     });
     projects.forEach((p) => {
       const lu = leader(p), ln = (userById(lu) || {}).name || "";
-      add([p.name, p.description || "", ...(p.phases || []).map((x) => x.name)].join("\n"), { type: "project", projectId: p.id, projectName: p.name, targetUid: lu, targetName: ln, excerpt: [p.name, p.description || ""].join("\n") });
+      add([p.name, p.description || ""].join("\n"), { type: "project", projectId: p.id, projectName: p.name, targetUid: lu, targetName: ln, excerpt: [p.name, p.description || ""].join("\n") });
       (tasksBy[p.id] || []).forEach((t) => add(`${t.title}\n${t.description || ""}`, { type: "project", projectId: p.id, projectName: p.name, taskId: t.id, taskTitle: t.title, targetUid: t.createdBy || lu, targetName: (userById(t.createdBy) || {}).name || ln, excerpt: `Công việc: ${t.title}\n${t.description || ""}` }));
     });
     users.forEach((u) => { if (!isAdmin({ email: u.email })) add(u.name || "", { type: "user", targetUid: u.id, targetName: u.name, excerpt: `Tên hiển thị: ${u.name}` }); });

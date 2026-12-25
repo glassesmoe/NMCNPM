@@ -42,7 +42,7 @@ function render() {
   const query = q(), st = $("pubStatus").value, pg = $("pubProg").value, sort = $("pubSort").value;
   let list = all.filter((p) => (st === "all" || (p.status || "ACTIVE") === st) &&
     (pg === "all" || (pg === "0" ? pctOf(p) === 0 : pg === "100" ? pctOf(p) === 100 : pctOf(p) > 0 && pctOf(p) < 100)) &&
-    matches(query, p.name, p.description, p.leaderNames || [], (p.tasks || []).map((t) => t.title), (p.phases || []).map((x) => x.name)));
+    matches(query, p.name, p.description, p.leaderNames || [], (p.tasks || []).map((t) => t.title)));
   if (sort === "progress") list.sort((a, b) => pctOf(b) - pctOf(a));
   if (sort === "members") list.sort((a, b) => (b.memberCount || 0) - (a.memberCount || 0));
   if (sort === "name") list.sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));

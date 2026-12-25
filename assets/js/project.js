@@ -44,7 +44,6 @@ const ownEditable = (t) => !!t && !tasksLocked() && isMember() && t.createdBy ==
 const canCreate = () => !tasksLocked() && (isLeader() || isMember());
 const leaderIds = () => Object.entries(project.members).filter(([, r]) => r === "LEADER").map(([u]) => u);
 const uname = (u) => (users[u] && users[u].name) || "Người dùng";
-const phases = () => (project && Array.isArray(project.phases) ? project.phases : []);
 const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
 
 /* ---------- Trạng thái trang ---------- */
@@ -106,7 +105,6 @@ async function renderHeader() {
 
   renderMembers();
   fillSettings();
-  renderPhaseEditor();
   paint($("#pView"));
 }
 
@@ -117,37 +115,31 @@ const addDaysISO = (n) => { const d = new Date(); d.setDate(d.getDate() + n); re
 const tq = () => $("#tSearch").value.trim();
 function filtered() {
   const text = tq();
-  const who = $("#tWho").value, pr = $("#tPrio").value, st = $("#tStatusF").value, du = $("#tDueF").value, ph = $("#tPhaseF").value;
+  const who = $("#tWho").value, pr = $("#tPrio").value, st = $("#tStatusF").value, du = $("#tDueF").value;
   const today = todayISO(), week = addDaysISO(7);
   return tasks.filter((t) =>
     (pr === "all" || t.priority === pr) &&
     (st === "all" || t.status === st) &&
-    (ph === "all" || (ph === "none" ? !t.phaseId : t.phaseId === ph)) &&
     (du === "all" || (du === "late" ? isOverdue(t) : du === "none" ? !t.due : (t.due && t.status !== "done" && t.due >= today && t.due <= week))) &&
     (who === "all" || (who === "mine" ? t.assigneeUid === ME.uid : who === "none" ? !t.assigneeUid : t.assigneeUid === who)) &&
-    matches(text, t.title, t.description, t.assigneeUid ? uname(t.assigneeUid) : "", phaseName(t.phaseId)));
+    matches(text, t.title, t.description, t.assigneeUid ? uname(t.assigneeUid) : ""));
 }
-/* Bộ lọc giai đoạn, người thực hiện được dựng theo dữ liệu dự án */
+/* Bộ lọc người thực hiện được dựng theo thành viên dự án */
 function syncTaskFilters() {
-  const ph = $("#tPhaseF"), cur = ph.value || "all";
-  ph.hidden = !phases().length;
-  ph.innerHTML = `<option value="all">Giai đoạn: Tất cả</option>` + phases().map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("") + `<option value="none">Chưa thuộc giai đoạn</option>`;
-  ph.value = [...ph.options].some((o) => o.value === cur) ? cur : "all";
   const who = $("#tWho"), w = who.value || "all";
   who.innerHTML = `<option value="all">Tất cả công việc</option><option value="mine">Việc của tôi</option><option value="none">Chưa giao</option>` +
     project.memberIds.filter((u) => u !== ME.uid && project.members[u] !== "VIEWER").map((u) => `<option value="${u}">Giao cho: ${esc(uname(u))}</option>`).join("");
   who.value = [...who.options].some((o) => o.value === w) ? w : "all";
 }
 function renderTaskInfo() {
-  const n = filtered().length, on = tq() || ["#tWho", "#tPrio", "#tStatusF", "#tDueF", "#tPhaseF"].some((s) => $(s).value && $(s).value !== "all");
+  const n = filtered().length, on = tq() || ["#tWho", "#tPrio", "#tStatusF", "#tDueF"].some((s) => $(s).value && $(s).value !== "all");
   const box = $("#tInfo");
   box.hidden = !on;
   box.innerHTML = on ? `${icon("filter", "ic-sm")}Đang lọc: <b>${n}</b>/${tasks.length} công việc <button class="link" id="tClear">Xoá bộ lọc</button>` : "";
   paint(box);
   const c = $("#tClear");
-  if (c) c.onclick = () => { $("#tSearch").value = ""; ["#tWho", "#tPrio", "#tStatusF", "#tDueF", "#tPhaseF"].forEach((s) => ($(s).value = "all")); renderTasks(); };
+  if (c) c.onclick = () => { $("#tSearch").value = ""; ["#tWho", "#tPrio", "#tStatusF", "#tDueF"].forEach((s) => ($(s).value = "all")); renderTasks(); };
 }
-const phaseName = (id) => (phases().find((p) => p.id === id) || {}).name || "";
 
 // Tên ngắn trên thẻ công việc: tên dài chỉ giữ hai chữ cuối (vd. "Văn An")
 function shortName(n) { const w = String(n || "").trim().split(/\s+/); return n && n.length > 10 && w.length > 2 ? w.slice(-2).join(" ") : n; }
@@ -157,12 +149,10 @@ function taskCard(t) {
   const late = isOverdue(t);
   const u = t.assigneeUid ? users[t.assigneeUid] : null;
   const mine = t.assigneeUid === ME.uid;
-  const ph = phaseName(t.phaseId);
   const review = isLeader() && !tasksLocked() && t.status === "review"
     ? `<div class="review-actions"><button class="btn btn-sm btn-ghost" data-back="${t.id}">Trả lại</button><button class="btn btn-sm btn-primary" data-approve="${t.id}">${icon("check", "ic-sm")}Duyệt</button></div>` : "";
   return `<article class="task ${pr.cls} ${canDrag(t) ? "" : "readonly"} ${mine ? "is-mine" : ""}" ${canDrag(t) ? 'draggable="true"' : ""} data-id="${t.id}">
     <div class="task-top"><h4>${highlight(t.title, tq())}</h4>${mine ? `<span class="mine-tag">Của tôi</span>` : ""}</div>
-    ${ph ? `<span class="phase-tag">${icon("flag", "ic-xs")}${esc(ph)}</span>` : ""}
     ${t.description ? `<p class="desc">${esc(t.description.length > 90 ? t.description.slice(0, 90) + "…" : t.description)}</p>` : ""}
     <div class="row ${late ? "overdue" : ""}">${icon("calendar", "ic-sm")}<span>${t.due ? "Hạn chót: " + fmtDate(t.due) : "Không có hạn"}${late ? " · Quá hạn" : ""}</span></div>
     <div class="task-foot"><span class="person">${u ? avatar(u) + `<span class="pn" title="${esc(u.name)}">${esc(shortName(u.name))}</span>` : `<span class="muted">Chưa giao</span>`}</span><span class="pill ${pr.pill}">${pr.label}</span></div>
@@ -186,7 +176,7 @@ function renderList() {
   $("#listBody").innerHTML = filtered().map((t) => {
     const s = STATUS[t.status], pr = PRIORITY[t.priority] || PRIORITY.mid;
     const u = t.assigneeUid ? users[t.assigneeUid] : null;
-    return `<tr data-id="${t.id}" class="clickable"><td><span class="task-title">${highlight(t.title, tq())}</span>${phaseName(t.phaseId) ? `<br><small class="muted">${esc(phaseName(t.phaseId))}</small>` : ""}</td>
+    return `<tr data-id="${t.id}" class="clickable"><td><span class="task-title">${highlight(t.title, tq())}</span></td>
       <td>${u ? `<span class="person">${avatar(u)}${esc(u.name)}</span>` : `<span class="muted">Chưa giao</span>`}</td>
       <td><span class="pill ${s.pill}">${s.label}</span></td><td><span class="pill ${pr.pill}">${pr.label}</span></td>
       <td class="${isOverdue(t) ? "late" : ""}">${t.due ? fmtDate(t.due) : "—"}</td></tr>`;
@@ -308,15 +298,12 @@ function openTask(t, presetStatus) {
   editing = t || null;
   const sel = $("#fAssignee");
   sel.innerHTML = `<option value="">— Chưa giao —</option>` + assignable().map((u) => `<option value="${u.uid}">${esc(u.name)}${u.uid === ME.uid ? " (tôi)" : ""}</option>`).join("");
-  $("#fPhase").innerHTML = `<option value="">— Không thuộc giai đoạn —</option>` + phases().map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
-  $("#fPhaseWrap").hidden = !phases().length;
   $("#fTitle").value = t ? t.title : "";
   $("#fDesc").value = t ? t.description || "" : "";
   $("#fAssignee").value = t ? t.assigneeUid || "" : (isMember() ? ME.uid : "");
   $("#fStatus").value = t ? t.status : presetStatus || "todo";
   $("#fPriority").value = t ? t.priority || "mid" : "mid";
   $("#fDue").value = t ? t.due || "" : "";
-  $("#fPhase").value = t ? t.phaseId || "" : "";
   $("#fDue").max = project.endDate || "";
   $("#fDue").min = t && t.due && t.due < todayISO() ? "" : todayISO();   // không chọn được ngày trước hôm nay
   showDueError("");
@@ -325,7 +312,7 @@ function openTask(t, presetStatus) {
   const own = ownEditable(t);
   const full = !tasksLocked() && (isLeader() || (!t && isMember()) || own);
   const statusOnly = !tasksLocked() && !!t && !own && isMember() && t.assigneeUid === ME.uid && t.status !== "done";
-  ["#fTitle", "#fDesc", "#fPriority", "#fDue", "#fPhase"].forEach((s) => ($(s).disabled = !full));
+  ["#fTitle", "#fDesc", "#fPriority", "#fDue"].forEach((s) => ($(s).disabled = !full));
   $("#fAssignee").disabled = !isLeader() || tasksLocked();
   $("#fStatus").disabled = !(full || statusOnly);
   $$("#fStatus option").forEach((o) => { o.disabled = isMember() && (o.value === "done" || (!t && o.value === "review")); });
@@ -569,7 +556,7 @@ $("#taskForm").addEventListener("submit", async (e) => {
   if (!title) return $("#fTitle").focus();
   const data = {
     title, description: $("#fDesc").value, assigneeUid: $("#fAssignee").value || null,
-    status: $("#fStatus").value, priority: $("#fPriority").value, due: $("#fDue").value, phaseId: $("#fPhase").value
+    status: $("#fStatus").value, priority: $("#fPriority").value, due: $("#fDue").value
   };
   const full = isLeader() || (!editing && isMember()) || ownEditable(editing);
   if (full) { const err = dueError(data.due, editing ? editing.due : ""); showDueError(err); if (err) return $("#fDue").focus(); }
@@ -584,7 +571,7 @@ $("#taskForm").addEventListener("submit", async (e) => {
       if (data.assigneeUid) notify(ME, [data.assigneeUid], { projectId: PID, taskId: ref.id, type: "assign", text: `đã giao cho bạn công việc “${data.title}”${data.due ? ` (hạn ${fmtDate(data.due)})` : ""}` });
     } else if (isLeader()) {
       const before = editing;
-      await updateTask(PID, before.id, ME, withDoneDate({ title: data.title, description: data.description.trim(), assigneeUid: data.assigneeUid, status: data.status, priority: data.priority, due: data.due, phaseId: data.phaseId }, before.status));
+      await updateTask(PID, before.id, ME, withDoneDate({ title: data.title, description: data.description.trim(), assigneeUid: data.assigneeUid, status: data.status, priority: data.priority, due: data.due }, before.status));
       toast("Đã lưu công việc", "check-circle");
       if (data.assigneeUid && data.assigneeUid !== before.assigneeUid) {
         notify(ME, [data.assigneeUid], { projectId: PID, taskId: before.id, type: "assign", text: `đã giao cho bạn công việc “${data.title}”${data.due ? ` (hạn ${fmtDate(data.due)})` : ""}` });
@@ -595,7 +582,7 @@ $("#taskForm").addEventListener("submit", async (e) => {
       } else logActivity(PID, ME, "edit", `đã cập nhật công việc “${data.title}”`);
     } else if (ownEditable(editing)) {
       const before = editing;
-      const info = { title: data.title, description: data.description.trim(), priority: data.priority, due: data.due, phaseId: data.phaseId };
+      const info = { title: data.title, description: data.description.trim(), priority: data.priority, due: data.due };
       const infoChanged = Object.keys(info).some((k) => (info[k] || "") !== (before[k] || ""));
       if (infoChanged) {
         await updateTask(PID, before.id, ME, info);
@@ -624,7 +611,7 @@ $("#btnInvite").addEventListener("click", () => {
   document.querySelector('.tab[data-tab="tMembers"]').click();
   setTimeout(() => $("#iEmail").focus(), 50);
 });
-["#tSearch", "#tWho", "#tPrio", "#tStatusF", "#tDueF", "#tPhaseF"].forEach((s) => $(s).addEventListener(s === "#tSearch" ? "input" : "change", renderTasks));
+["#tSearch", "#tWho", "#tPrio", "#tStatusF", "#tDueF"].forEach((s) => $(s).addEventListener(s === "#tSearch" ? "input" : "change", renderTasks));
 
 /* =========================================================
    Lịch
@@ -663,11 +650,6 @@ $("#calToday").addEventListener("click", () => { const d = new Date(); calMonth 
 /* =========================================================
    Báo cáo
    ========================================================= */
-function phaseStats(ph) {
-  const t = tasks.filter((x) => x.phaseId === ph.id);
-  const done = t.filter((x) => x.status === "done").length;
-  return { total: t.length, done, pct: t.length ? Math.round((done / t.length) * 100) : 0 };
-}
 function renderReport() {
   if (!project || !canReport()) return;
   const total = tasks.length, by = (s) => tasks.filter((t) => t.status === s).length;
@@ -697,16 +679,6 @@ function renderReport() {
     const n = tasks.filter((t) => t.priority === p).length, d = tasks.filter((t) => t.priority === p && t.status === "done").length;
     return `<div class="bar-row"><span>${PRIORITY[p].label}</span><div class="bar"><span class="${PRIORITY[p].cls}" style="width:${(n / maxP) * 100}%"></span></div><b>${d}/${n}</b></div>`;
   }).join("");
-  // Giai đoạn
-  const ph = phases().slice().sort((a, b) => (a.due || "").localeCompare(b.due || ""));
-  $("#repPhases").innerHTML = ph.map((p) => {
-    const st = phaseStats(p);
-    const cls = st.total && st.pct === 100 ? "done" : st.done > 0 || tasks.some((t) => t.phaseId === p.id && t.status !== "todo") ? "doing" : "";
-    const late = p.due && p.due < todayISO() && st.pct < 100;
-    return `<li class="${cls}"><span class="node">${icon("check", "ic-xs")}</span><div><b>${esc(p.name)}</b><small class="${late ? "late" : ""}">${p.due ? fmtDate(p.due) : "Chưa đặt hạn"}${late ? " · Trễ" : ""} · ${st.done}/${st.total} việc</small></div><div class="pct"><div class="progress thin"><span style="width:${st.pct}%"></span></div><em>${st.pct}%</em></div></li>`;
-  }).join("");
-  paint($("#repPhases"));
-  $("#repPhasesHint").textContent = ph.length ? "" : (isLeader() ? "Chưa có giai đoạn – thêm ở tab Cài đặt." : "Dự án chưa chia giai đoạn.");
   // Thành viên
   $("#repMembers").innerHTML = project.memberIds.filter((u) => project.members[u] !== "VIEWER").map((u) => {
     const t = tasks.filter((x) => x.assigneeUid === u);
@@ -727,8 +699,8 @@ function renderReport() {
   $$("#repDue tr[data-id]").forEach((tr) => tr.addEventListener("click", () => openTask(tasks.find((t) => t.id === tr.dataset.id))));
 }
 $("#btnCsv").addEventListener("click", () => {
-  const rows = [["Công việc", "Mô tả", "Giai đoạn", "Người thực hiện", "Trạng thái", "Ưu tiên", "Hạn chót", "Ngày hoàn thành", "Đúng hạn", "Quá hạn"]];
-  tasks.forEach((t) => rows.push([t.title, t.description || "", phaseName(t.phaseId), t.assigneeUid ? uname(t.assigneeUid) : "", STATUS[t.status].label, (PRIORITY[t.priority] || PRIORITY.mid).label, t.due ? fmtDate(t.due) : "",
+  const rows = [["Công việc", "Mô tả", "Người thực hiện", "Trạng thái", "Ưu tiên", "Hạn chót", "Ngày hoàn thành", "Đúng hạn", "Quá hạn"]];
+  tasks.forEach((t) => rows.push([t.title, t.description || "", t.assigneeUid ? uname(t.assigneeUid) : "", STATUS[t.status].label, (PRIORITY[t.priority] || PRIORITY.mid).label, t.due ? fmtDate(t.due) : "",
     doneDateOf(t) ? fmtDate(doneDateOf(t)) : "", onTime(t) === null ? "" : onTime(t) ? "Đúng hạn" : "Trễ hạn", isOverdue(t) ? "Có" : ""]));
   const csv = "\ufeff" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
   const a = document.createElement("a");
@@ -924,7 +896,7 @@ $("#btnLeave").addEventListener("click", leave);
 $("#btnLeaveTop").addEventListener("click", leave);
 
 /* =========================================================
-   Cài đặt + giai đoạn
+   Cài đặt dự án
    ========================================================= */
 function fillPublic() {
   if (!isLeader()) return;
@@ -1004,39 +976,6 @@ $("#btnDelete").addEventListener("click", async () => {
   try { await deleteProject(PID); location.href = "dashboard.html"; } catch (e) { toast(dbError(e), "alert"); }
 });
 
-function renderPhaseEditor() {
-  if (!isLeader()) return;
-  const list = phases().slice().sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
-  $("#phaseList").innerHTML = list.map((p) => {
-    const st = phaseStats(p);
-    return `<div class="ph-row"><span class="ic ic-sm" data-icon="flag"></span><b>${esc(p.name)}</b><small class="muted">${p.due ? fmtDate(p.due) : "Chưa đặt hạn"} · ${st.total} việc</small>
-      <button type="button" class="icon-btn sm" data-del-phase="${esc(p.id)}" title="Xoá giai đoạn">${icon("close", "ic-sm")}</button></div>`;
-  }).join("") || `<div class="muted small-text" style="margin:0 0 10px">Chưa có giai đoạn nào.</div>`;
-  $("#phDate").max = project.endDate || "";
-  $("#phDate").min = todayISO();
-  paint($("#phaseList"));
-  $$("[data-del-phase]").forEach((b) => b.addEventListener("click", async () => {
-    const ph = phases().find((p) => p.id === b.dataset.delPhase);
-    const used = tasks.filter((t) => t.phaseId === ph.id).length;
-    if (!(await confirmBox("Xoá giai đoạn?", `“${ph.name}” sẽ bị xoá${used ? `; ${used} công việc sẽ không còn thuộc giai đoạn nào` : ""}.`, "Xoá", true))) return;
-    try { await updateProjectInfo(PID, { phases: phases().filter((p) => p.id !== ph.id) }); toast("Đã xoá giai đoạn", "trash"); } catch (e) { toast(dbError(e), "alert"); }
-  }));
-}
-$("#phaseForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const name = $("#phName").value.trim(), due = $("#phDate").value;
-  if (!name) return $("#phName").focus();
-  if (due && due < todayISO()) return toast(`Hạn giai đoạn không được trước ngày hôm nay (${fmtDate(todayISO())}).`, "alert");
-  if (due && project.endDate && due > project.endDate) return toast(`Hạn giai đoạn không được sau hạn chót dự án (${fmtDate(project.endDate)}).`, "alert");
-  if (phases().length >= 12) return toast("Tối đa 12 giai đoạn.", "alert");
-  if (!(await screenText(name, "giai đoạn")).ok) return;
-  try {
-    await updateProjectInfo(PID, { phases: phases().concat([{ id: "ph" + Date.now().toString(36), name, due }]) });
-    e.target.reset(); toast("Đã thêm giai đoạn", "flag");
-    logActivity(PID, ME, "project", `đã thêm giai đoạn “${name}”`);
-  } catch (err) { toast(dbError(err), "alert"); }
-});
-
 /* =========================================================
    Khởi động
    ========================================================= */
@@ -1058,7 +997,7 @@ $("#phaseForm").addEventListener("submit", async (e) => {
         tasks = list;
         const extra = [...new Set(list.map((t) => t.assigneeUid).concat(list.map((t) => t.createdBy)).filter((u) => u && !users[u]))];
         if (extra.length) Object.assign(users, await getUsers(extra));
-        renderTasks(); renderMembers(); renderPhaseEditor();
+        renderTasks(); renderMembers();
         const tid = params.get("task");
         if (tid && !openedFromLink) { openedFromLink = true; const t = tasks.find((x) => x.id === tid); if (t) openTask(t); }
       }, (e) => toast(dbError(e), "alert"));

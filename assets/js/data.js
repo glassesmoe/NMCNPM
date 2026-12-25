@@ -204,7 +204,7 @@ export function watchTasks(pid, cb, onErr) {
 export const createTask = (pid, user, data) => addDoc(collection(db, "projects", pid, "tasks"), {
   title: data.title.trim(), description: (data.description || "").trim(),
   status: data.status || "todo", priority: data.priority || "mid", due: data.due || "",
-  assigneeUid: data.assigneeUid || null, phaseId: data.phaseId || "",
+  assigneeUid: data.assigneeUid || null,
   ...(data.status === "done" ? { doneDate: todayISO() } : {}),
   createdBy: user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: user.uid
 });
@@ -524,19 +524,13 @@ export async function getPublicProject(pid) {
 export function buildPublicSnapshot(project, tasks, users) {
   const count = (st) => tasks.filter((t) => t.status === st).length;
   const leaders = Object.entries(project.members).filter(([, r]) => r === "LEADER").map(([u]) => (users[u] && users[u].name) || "");
-  const phaseList = (project.phases || []).map((p) => {
-    const t = tasks.filter((x) => x.phaseId === p.id);
-    return { name: p.name, due: p.due || "", total: t.length, done: t.filter((x) => x.status === "done").length };
-  });
   return {
     name: project.name, description: project.description || "", startDate: project.startDate || "", endDate: project.endDate || "",
     status: project.status || "ACTIVE", memberCount: project.memberIds.length, leaderNames: leaders.filter(Boolean),
     counts: { todo: count("todo"), progress: count("progress"), review: count("review"), done: count("done") },
-    phases: phaseList,
     tasks: tasks.slice(0, 150).map((t) => ({
       title: t.title, status: t.status, priority: t.priority || "mid", due: t.due || "",
-      assignee: t.assigneeUid ? ((users[t.assigneeUid] && users[t.assigneeUid].name) || "Thành viên") : "",
-      phase: ((project.phases || []).find((p) => p.id === t.phaseId) || {}).name || ""
+      assignee: t.assigneeUid ? ((users[t.assigneeUid] && users[t.assigneeUid].name) || "Thành viên") : ""
     }))
   };
 }

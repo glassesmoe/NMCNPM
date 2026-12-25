@@ -60,7 +60,7 @@ function renderProjects() {
   const late = (p) => p.endDate && p.endDate < todayISO() && p.status !== "CLOSED";
   let list = projects.filter((p) => (role === "all" || p.members[ME.uid] === role) &&
     (st === "all" || (st === "late" ? late(p) : st === "public" ? p.isPublic : (p.status || "ACTIVE") === st)) &&
-    matches(text, p.name, p.description, (p.phases || []).map((x) => x.name), (tasksBy[p.id] || []).map((t) => t.title)));
+    matches(text, p.name, p.description, (tasksBy[p.id] || []).map((t) => t.title)));
   if (sort === "progress") list = list.slice().sort((a, b) => progressOf(b.id) - progressOf(a.id));
   if (sort === "name") list = list.slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
   if (sort === "due") list = list.slice().sort((a, b) => ((a.status === "CLOSED") - (b.status === "CLOSED")) || (a.endDate || "9999").localeCompare(b.endDate || "9999"));

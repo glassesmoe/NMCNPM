@@ -16,4 +16,4 @@ export const firebaseConfig = {
 
 /* Email nào nằm trong danh sách này sẽ vào trang Quản trị (admin.html).
    Mọi tài khoản khác mặc định là Thành viên. Ví dụ: ["admin@gmail.com"] */
-export const ADMIN_EMAILS = ["dangkhoaisme2006@gmail.com"];
+export const ADMIN_EMAILS = ["dangkhoaisme2006@gmail.com", "quantri@taskmanager.test"];

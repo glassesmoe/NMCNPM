@@ -11,7 +11,7 @@ service cloud.firestore {
     function signedIn()   { return request.auth != null; }
     function uid()        { return request.auth.uid; }
     function myEmail()    { return request.auth.token.email.lower(); }
-    function isAdmin()    { return signedIn() && myEmail() in ['dangkhoaisme2006@gmail.com']; }
+    function isAdmin()    { return signedIn() && myEmail() in ['dangkhoaisme2006@gmail.com', 'quantri@taskmanager.test']; }
 
     // Tài khoản bị Admin khoá thì không đọc / ghi được dữ liệu dự án
     function userPath()  { return /databases/$(database)/documents/users/$(uid()); }

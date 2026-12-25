@@ -35,7 +35,9 @@
           </div>
         </div>
         <div class="ph-actions">
+          <button class="btn btn-review" id="btnReviewQueue" hidden><span class="ic ic-sm" data-icon="shield-check"></span>Cần duyệt <b id="reviewQueueNum">0</b></button>
           <button class="btn btn-outline" id="btnInvite" hidden><span class="ic ic-sm" data-icon="user-plus"></span>Mời thành viên</button>
+          <button class="btn btn-outline btn-square" id="btnGear" hidden title="Cài đặt dự án" aria-label="Cài đặt dự án"><span class="ic ic-sm" data-icon="settings"></span></button>
           <button class="btn btn-ghost" id="btnLeaveTop" hidden title="Rời khỏi dự án này"><span class="ic ic-sm" data-icon="logout"></span>Rời dự án</button>
           <button class="btn btn-primary" id="btnAddTask" hidden><span class="ic ic-sm" data-icon="plus"></span>Thêm công việc</button>
         </div>
@@ -43,46 +45,54 @@
 
       <div class="role-banner" id="roleBanner" hidden></div>
 
-      <section class="stats cols-5">
-        <div class="stat"><div class="stat-top"><span class="stat-label">Tổng công việc</span><span class="stat-icon"><span class="ic" data-icon="list"></span></span></div><div class="stat-value" id="sTotal">0</div></div>
-        <div class="stat"><div class="stat-top"><span class="stat-label">Đang thực hiện</span><span class="stat-icon blue"><span class="ic" data-icon="clock"></span></span></div><div class="stat-value" id="sDoing">0</div></div>
-        <div class="stat"><div class="stat-top"><span class="stat-label">Chờ duyệt</span><span class="stat-icon amber"><span class="ic" data-icon="shield-check"></span></span></div><div class="stat-value" id="sReview">0</div></div>
-        <div class="stat"><div class="stat-top"><span class="stat-label">Quá hạn</span><span class="stat-icon red"><span class="ic" data-icon="alert"></span></span></div><div class="stat-value" id="sLate">0</div></div>
-        <div class="stat featured"><div class="stat-top"><span class="stat-label">Tiến độ dự án</span><span class="stat-icon"><span class="ic" data-icon="chart"></span></span></div><div class="stat-value" id="sPct">0%</div><div class="progress thin"><span id="sBar" style="width:0%"></span></div><div class="stat-trend" id="sDone">0 việc hoàn thành</div></div>
+      <section class="stat-strip">
+        <div class="stat"><span class="ss-label">Tổng công việc</span><b id="sTotal">0</b></div>
+        <div class="stat"><span class="ss-label"><i class="dot" style="background:#3d7bff"></i>Đang thực hiện</span><b id="sDoing">0</b></div>
+        <div class="stat"><span class="ss-label"><i class="dot" style="background:#f2a20c"></i>Chờ duyệt</span><b id="sReview">0</b></div>
+        <div class="stat ss-late"><span class="ss-label"><span class="ic ic-xs" data-icon="alert"></span>Quá hạn</span><b id="sLate">0</b></div>
+        <div class="stat ss-progress"><span class="ss-label">Tiến độ dự án</span><div class="ss-bar"><div class="progress"><span id="sBar" style="width:0%"></span></div><b id="sPct">0%</b></div><small id="sDone">0 việc hoàn thành</small></div>
       </section>
 
       <div class="tabs-row">
         <div class="tabs" role="tablist">
-          <button class="tab active" data-tab="tKanban">Kanban</button>
-          <button class="tab" data-tab="tList">Danh sách</button>
-          <button class="tab" data-tab="tCal">Lịch</button>
-          <button class="tab" data-tab="tFiles">Tài liệu <span class="tab-count" id="fileCount">0</span></button>
-          <button class="tab" data-tab="tMembers">Thành viên <span class="tab-count" id="memCount">0</span></button>
-          <button class="tab" data-tab="tReport" id="tabReport" hidden>Báo cáo</button>
-          <button class="tab" data-tab="tActivity">Hoạt động</button>
-          <button class="tab" data-tab="tSettings" id="tabSettings" hidden>Cài đặt</button>
+          <button class="tab active" data-tab="tKanban"><span class="ic ic-sm" data-icon="kanban"></span>Kanban</button>
+          <button class="tab" data-tab="tList"><span class="ic ic-sm" data-icon="list"></span>Danh sách</button>
+          <button class="tab" data-tab="tCal"><span class="ic ic-sm" data-icon="calendar"></span>Lịch</button>
+          <button class="tab" data-tab="tFiles"><span class="ic ic-sm" data-icon="file"></span>Tài liệu <span class="tab-count" id="fileCount">0</span></button>
+          <button class="tab" data-tab="tMembers"><span class="ic ic-sm" data-icon="users"></span>Thành viên <span class="tab-count" id="memCount">0</span></button>
+          <button class="tab" data-tab="tReport" id="tabReport" hidden><span class="ic ic-sm" data-icon="chart"></span>Báo cáo</button>
+          <button class="tab" data-tab="tActivity"><span class="ic ic-sm" data-icon="activity"></span>Hoạt động</button>
+          <button class="tab" data-tab="tSettings" id="tabSettings" hidden><span class="ic ic-sm" data-icon="settings"></span>Cài đặt</button>
         </div>
         <div class="toolbar">
           <label class="search" style="width:220px"><span class="ic ic-sm" data-icon="search"></span><input id="tSearch" type="search" placeholder="Tìm công việc..."></label>
-          <select id="tWho" class="select" aria-label="Người thực hiện">
-            <option value="all">Tất cả công việc</option>
-            <option value="mine">Việc của tôi</option>
-            <option value="none">Chưa giao</option>
-          </select>
-          <select id="tPrio" class="select" aria-label="Ưu tiên">
-            <option value="all">Ưu tiên: Tất cả</option>
-            <option value="high">Cao</option><option value="mid">Trung bình</option><option value="low">Thấp</option>
-          </select>
-          <select id="tStatusF" class="select" aria-label="Trạng thái">
-            <option value="all">Trạng thái: Tất cả</option>
-            <option value="todo">To-Do</option><option value="progress">In Progress</option><option value="review">In Review</option><option value="done">Done</option>
-          </select>
-          <select id="tDueF" class="select" aria-label="Hạn chót">
-            <option value="all">Hạn chót: Tất cả</option><option value="late">Quá hạn</option><option value="soon">Trong 7 ngày tới</option><option value="none">Không có hạn</option>
-          </select>
+          <div class="seg" id="tSeg" role="group" aria-label="Phạm vi công việc">
+            <button type="button" class="seg-btn active" data-who="all">Tất cả</button>
+            <button type="button" class="seg-btn" data-who="mine">Việc của tôi</button>
+            <button type="button" class="seg-btn" data-who="none">Chưa giao</button>
+          </div>
+          <button type="button" class="btn btn-outline btn-filter" id="btnFilter"><span class="ic ic-sm" data-icon="filter"></span>Bộ lọc<span class="fcount" id="filterNum" hidden>0</span></button>
         </div>
       </div>
 
+      <div class="filter-panel" id="tFilters" hidden>
+        <select id="tWho" class="select" aria-label="Người thực hiện">
+            <option value="all">Người thực hiện: Tất cả</option>
+            <option value="mine">Việc của tôi</option>
+            <option value="none">Chưa giao</option>
+          </select>
+        <select id="tPrio" class="select" aria-label="Ưu tiên">
+            <option value="all">Ưu tiên: Tất cả</option>
+            <option value="high">Cao</option><option value="mid">Trung bình</option><option value="low">Thấp</option>
+          </select>
+        <select id="tStatusF" class="select" aria-label="Trạng thái">
+            <option value="all">Trạng thái: Tất cả</option>
+            <option value="todo">To-Do</option><option value="progress">In Progress</option><option value="review">In Review</option><option value="done">Done</option>
+          </select>
+        <select id="tDueF" class="select" aria-label="Hạn chót">
+            <option value="all">Hạn chót: Tất cả</option><option value="late">Quá hạn</option><option value="soon">Trong 7 ngày tới</option><option value="none">Không có hạn</option>
+          </select>
+      </div>
       <div class="filter-info" id="tInfo" hidden></div>
 
       <!-- Kanban -->

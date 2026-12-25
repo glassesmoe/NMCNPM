@@ -30,39 +30,30 @@
       <div class="invite-list" id="inviteList"></div>
     </section>
 
-    <section class="stats cols-4">
-      <div class="stat">
-        <div class="stat-top"><span class="stat-label">Dự án tham gia</span><span class="stat-icon"><span class="ic" data-icon="folder"></span></span></div>
-        <div class="stat-value" id="stProjects">0</div>
-        <div class="stat-trend" id="stProjectsSub">—</div>
-      </div>
-      <div class="stat">
-        <div class="stat-top"><span class="stat-label">Việc được giao</span><span class="stat-icon blue"><span class="ic" data-icon="check-square"></span></span></div>
-        <div class="stat-value" id="stMine">0</div>
-        <div class="stat-trend" id="stMineSub">—</div>
-      </div>
-      <div class="stat">
-        <div class="stat-top"><span class="stat-label">Quá hạn</span><span class="stat-icon red"><span class="ic" data-icon="alert"></span></span></div>
-        <div class="stat-value" id="stLate">0</div>
-        <div class="stat-trend">việc của bạn đã trễ hạn</div>
-      </div>
-      <div class="stat featured">
-        <div class="stat-top"><span class="stat-label">Tỷ lệ hoàn thành</span><span class="stat-icon"><span class="ic" data-icon="clock"></span></span></div>
-        <div class="stat-value" id="stRate">0%</div>
-        <div class="progress thin"><span id="stRateBar" style="width:0%"></span></div>
-        <div class="stat-trend">trên tất cả dự án của bạn</div>
-      </div>
+    <section class="stat-strip dash-strip">
+      <a class="stat" href="#projCard"><span class="ss-label"><span class="ic ic-xs" data-icon="folder"></span>Dự án tham gia</span><b id="stProjects">0</b><small id="stProjectsSub">—</small></a>
+      <a class="stat" href="#todoCard"><span class="ss-label"><span class="ic ic-xs" data-icon="check-square"></span>Việc được giao</span><b id="stMine">0</b><small id="stMineSub">—</small></a>
+      <a class="stat ss-late" href="#grpLate"><span class="ss-label"><span class="ic ic-xs" data-icon="alert"></span>Quá hạn</span><b id="stLate">0</b><small>việc của bạn đã trễ hạn</small></a>
+      <div class="stat ss-progress"><span class="ss-label">Tỷ lệ hoàn thành</span><div class="ss-bar"><div class="progress"><span id="stRateBar" style="width:0%"></span></div><b id="stRate">0%</b></div><small>trên tất cả dự án của bạn</small></div>
     </section>
 
-    <section class="grid-main-side">
-      <div class="card">
+    <section class="dash-grid">
+      <div class="card todo-card" id="todoCard">
+        <div class="card-head"><h2><span class="ic" data-icon="check-square"></span>Việc cần làm</h2><span class="muted" id="myTaskNum"></span></div>
+        <div class="todo-groups" id="myTasks"><div class="empty">Đang tải...</div></div>
+      </div>
+
+      <div class="card" id="projCard">
         <div class="card-head">
-          <h2>Dự án của tôi</h2>
+          <h2><span class="ic" data-icon="folder"></span>Dự án của tôi</h2>
           <button class="btn btn-ghost btn-sm" data-open="projectModal"><span class="ic ic-sm" data-icon="plus"></span>Tạo dự án</button>
         </div>
         <div class="card-body">
           <div class="toolbar">
-            <label class="search"><span class="ic ic-sm" data-icon="search"></span><input id="projSearch" type="search" placeholder="Tìm theo tên, mô tả, công việc..."></label>
+            <label class="search"><span class="ic ic-sm" data-icon="search"></span><input id="projSearch" type="search" placeholder="Tìm dự án, công việc..."></label>
+            <button type="button" class="btn btn-outline btn-filter" id="btnProjFilter"><span class="ic ic-sm" data-icon="filter"></span>Bộ lọc<span class="fcount" id="projFilterNum" hidden>0</span></button>
+          </div>
+          <div class="filter-panel" id="projFilters" hidden>
             <select id="projRole" class="select" aria-label="Vai trò">
               <option value="all">Vai trò: Tất cả</option>
               <option value="LEADER">Trưởng nhóm</option>
@@ -85,13 +76,8 @@
             </select>
           </div>
           <div class="filter-info" id="projInfo" hidden></div>
-          <div class="proj-list" id="projList"><div class="empty">Đang tải dự án...</div></div>
+          <div class="pcards" id="projList"><div class="empty">Đang tải dự án...</div></div>
         </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><h2>Công việc của tôi</h2><span class="muted" id="myTaskNum"></span></div>
-        <div class="my-tasks" id="myTasks"><div class="empty">Đang tải...</div></div>
       </div>
     </section>
   </main>

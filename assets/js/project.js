@@ -85,6 +85,7 @@ async function renderHeader() {
   $("#btnInvite").hidden = !isLeader();
   $("#btnAddTask").hidden = !canCreate();
   $("#tabSettings").hidden = !isLeader();
+  $("#btnGear").hidden = !isLeader();
   $("#tabReport").hidden = !canReport();
   $("#inviteBox").hidden = !isLeader();
   $("#btnLeave").hidden = !myRole;
@@ -127,11 +128,20 @@ function filtered() {
 /* Bộ lọc người thực hiện được dựng theo thành viên dự án */
 function syncTaskFilters() {
   const who = $("#tWho"), w = who.value || "all";
-  who.innerHTML = `<option value="all">Tất cả công việc</option><option value="mine">Việc của tôi</option><option value="none">Chưa giao</option>` +
+  who.innerHTML = `<option value="all">Người thực hiện: Tất cả</option><option value="mine">Việc của tôi</option><option value="none">Chưa giao</option>` +
     project.memberIds.filter((u) => u !== ME.uid && project.members[u] !== "VIEWER").map((u) => `<option value="${u}">Giao cho: ${esc(uname(u))}</option>`).join("");
   who.value = [...who.options].some((o) => o.value === w) ? w : "all";
 }
+/* Nút phạm vi (Tất cả / Việc của tôi / Chưa giao) và số bộ lọc đang bật */
+function syncFilterUi() {
+  const who = $("#tWho").value;
+  $$("#tSeg .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.who === who));
+  const n = ["#tPrio", "#tStatusF", "#tDueF"].filter((s) => $(s).value !== "all").length + (["all", "mine", "none"].includes(who) ? 0 : 1);
+  $("#filterNum").textContent = n; $("#filterNum").hidden = !n;
+  $("#btnFilter").classList.toggle("on", n > 0 || !$("#tFilters").hidden);
+}
 function renderTaskInfo() {
+  syncFilterUi();
   const n = filtered().length, on = tq() || ["#tWho", "#tPrio", "#tStatusF", "#tDueF"].some((s) => $(s).value && $(s).value !== "all");
   const box = $("#tInfo");
   box.hidden = !on;
@@ -196,6 +206,10 @@ function renderStats() {
   $("#sPct").textContent = pct + "%";
   $("#sBar").style.width = pct + "%";
   $("#sDone").textContent = `${done}/${total} việc hoàn thành`;
+  // Nút "Cần duyệt": Trưởng nhóm thấy ngay số việc đang chờ mình nghiệm thu
+  const waiting = tasks.filter((t) => t.status === "review").length;
+  $("#btnReviewQueue").hidden = !(isLeader() && !tasksLocked() && waiting > 0);
+  $("#reviewQueueNum").textContent = waiting;
 }
 
 const renderTasks = () => { if (project) syncTaskFilters(); renderBoard(); renderList(); renderStats(); renderCalendar(); renderReport(); syncPublic(); renderTaskInfo(); renderDocs(); };
@@ -1014,5 +1028,17 @@ $("#btnDelete").addEventListener("click", async () => {
 $$(".tabs .tab").forEach((tab) => tab.addEventListener("click", () => {
   const taskTab = ["tKanban", "tList", "tCal"].includes(tab.dataset.tab);
   $(".tabs-row .toolbar").style.display = taskTab ? "" : "none";
+  $("#tFilters").classList.toggle("off", !taskTab);
   $("#tInfo").classList.toggle("off", !taskTab);
 }));
+
+/* Phạm vi công việc, bộ lọc gọn, nút Cần duyệt và nút cài đặt */
+$$("#tSeg .seg-btn").forEach((b) => b.addEventListener("click", () => { $("#tWho").value = b.dataset.who; renderTasks(); }));
+$("#btnFilter").addEventListener("click", () => { $("#tFilters").hidden = !$("#tFilters").hidden; syncFilterUi(); });
+$("#btnReviewQueue").addEventListener("click", () => {
+  document.querySelector('.tab[data-tab="tKanban"]').click();
+  $("#tWho").value = "all"; $("#tPrio").value = "all"; $("#tDueF").value = "all"; $("#tStatusF").value = "review";
+  $("#tFilters").hidden = false; renderTasks();
+  $("#board").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("#btnGear").addEventListener("click", () => document.querySelector('.tab[data-tab="tSettings"]').click());

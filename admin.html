@@ -21,16 +21,16 @@
         <h1>Quản trị hệ thống</h1>
         <p>Theo dõi hoạt động, quản lý tài khoản, dự án và thông báo toàn hệ thống.</p>
       </div>
-      <button class="btn btn-outline" id="btnExport"><span class="ic ic-sm" data-icon="chart"></span>Xuất báo cáo CSV</button>
+      <div class="ph-actions"><button class="btn btn-review" id="btnModQueue" hidden><span class="ic ic-sm" data-icon="flag"></span>Vi phạm cần xử lý <b id="modQueueNum">0</b></button><button class="btn btn-outline" id="btnExport"><span class="ic ic-sm" data-icon="chart"></span>Xuất báo cáo CSV</button></div>
     </div>
 
-    <section class="stats cols-5">
-      <div class="stat"><div class="stat-top"><span class="stat-label">Người dùng</span><span class="stat-icon"><span class="ic" data-icon="user"></span></span></div><div class="stat-value" id="aUsers">0</div><div class="stat-trend" id="aUsersSub">—</div></div>
-      <div class="stat"><div class="stat-top"><span class="stat-label">Dự án</span><span class="stat-icon pink"><span class="ic" data-icon="folder"></span></span></div><div class="stat-value" id="aProjects">0</div><div class="stat-trend" id="aProjectsSub">—</div></div>
-      <div class="stat"><div class="stat-top"><span class="stat-label">Công việc</span><span class="stat-icon blue"><span class="ic" data-icon="check-square"></span></span></div><div class="stat-value" id="aTasks">0</div><div class="stat-trend" id="aTasksSub">—</div></div>
-      <div class="stat"><div class="stat-top"><span class="stat-label">Tài khoản bị khoá</span><span class="stat-icon red"><span class="ic" data-icon="shield-off"></span></span></div><div class="stat-value" id="aBanned">0</div><div class="stat-trend" id="aLateSub">—</div></div>
-      <div class="stat featured"><div class="stat-top"><span class="stat-label">Tỷ lệ hoàn thành</span><span class="stat-icon"><span class="ic" data-icon="chart"></span></span></div><div class="stat-value" id="aRate">0%</div><div class="progress thin"><span id="aRateBar" style="width:0%"></span></div><div class="stat-trend" id="aRateSub">—</div></div>
-    </section>
+    <section class="stat-strip">
+        <div class="stat"><span class="ss-label">Người dùng</span><b id="aUsers">0</b><small id="aUsersSub">—</small></div>
+        <div class="stat"><span class="ss-label">Dự án</span><b id="aProjects">0</b><small id="aProjectsSub">—</small></div>
+        <div class="stat"><span class="ss-label">Công việc</span><b id="aTasks">0</b><small id="aTasksSub">—</small></div>
+        <div class="stat"><span class="ss-label">Tài khoản bị khoá</span><b id="aBanned">0</b><small id="aLateSub">—</small></div>
+        <div class="stat ss-progress"><span class="ss-label">Tỷ lệ hoàn thành</span><div class="ss-bar"><div class="progress"><span id="aRateBar" style="width:0%"></span></div><b id="aRate">0%</b></div><small id="aRateSub">—</small></div>
+      </section>
 
     <div class="tabs-row">
       <div class="tabs" role="tablist">

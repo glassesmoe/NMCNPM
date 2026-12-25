@@ -69,27 +69,23 @@ function renderProjects() {
   info.hidden = !filtering;
   info.innerHTML = filtering ? `Tìm thấy <b>${list.length}</b>/${projects.length} dự án <button class="link" id="projClear">Xoá bộ lọc</button>` : "";
   const clr = $("#projClear");
-  if (clr) clr.onclick = () => { $("#projSearch").value = ""; $("#projRole").value = "all"; $("#projStatus").value = "all"; renderProjects(); };
+  if (clr) clr.onclick = () => { $("#projSearch").value = ""; $("#projRole").value = "all"; $("#projStatus").value = "all"; renderProjects(); syncProjFilterUi(); };
   const taskHit = (p) => text ? (tasksBy[p.id] || []).filter((t) => matches(text, t.title)).slice(0, 3) : [];
 
   box.innerHTML = list.map((p) => {
     const cv = coverFor(p.id);
     const pct = progressOf(p.id);
     const st = PROJECT_STATUS[p.status] || PROJECT_STATUS.ACTIVE;
-    const n = (tasksBy[p.id] || []).length;
-    return `<a class="proj" href="project.html?id=${encodeURIComponent(p.id)}">
-      <span class="cover thumb ${cv.cls}">${icon(cv.icon, "ic-lg")}</span>
-      <div>
-        <h3>${highlight(p.name, text)} <span class="head-meta">${[ROLES[p.members[ME.uid]] ? ROLES[p.members[ME.uid]].label : "", p.isPublic ? "Công khai" : ""].filter(Boolean).join(" · ")}</span></h3>
-        <p>${p.description ? highlight(p.description, text) : "Chưa có mô tả."}</p>
-        ${taskHit(p).length ? `<div class="hit-row">${icon("check-square", "ic-xs")}${taskHit(p).map((t) => highlight(t.title, text)).join(" · ")}</div>` : ""}
-        <div class="meta-row">${icon("users", "ic-xs")}${p.memberIds.length} thành viên · ${icon("check-square", "ic-xs")}${n} công việc</div>
-      </div>
-      <div class="meta">
-        <span class="pill ${st.pill}">${st.label}</span>
-        <div class="meta-row"><div class="progress"><span style="width:${pct}%"></span></div><b>${pct}%</b></div>
-        <div class="meta-row">${icon("calendar", "ic-xs")}${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}</div>
-      </div>
+    const ts = tasksBy[p.id] || [];
+    const lateN = ts.filter(isOverdue).length;
+    const meta = [ROLES[p.members[ME.uid]] ? ROLES[p.members[ME.uid]].label : "", p.isPublic ? "Công khai" : ""].filter(Boolean).join(" · ");
+    return `<a class="pcard" href="project.html?id=${encodeURIComponent(p.id)}">
+      <div class="pc-top"><span class="cover thumb ${cv.cls}">${icon(cv.icon)}</span>
+        <div class="pc-name"><h3>${highlight(p.name, text)}</h3><small>${meta}</small></div>
+        <span class="pill ${st.pill} no-dot">${st.label}</span></div>
+      ${taskHit(p).length ? `<div class="hit-row">${icon("check-square", "ic-xs")}${taskHit(p).map((t) => highlight(t.title, text)).join(" · ")}</div>` : ""}
+      <div class="pc-bar"><div class="progress"><span style="width:${pct}%"></span></div><b>${pct}%</b></div>
+      <div class="pc-foot"><span>${icon("check-square", "ic-xs")}${ts.length} việc${lateN ? ` · <em class="late">${lateN} quá hạn</em>` : ""}</span><span>${icon("calendar", "ic-xs")}Hạn ${fmtDate(p.endDate)}</span></div>
     </a>`;
   }).join("") || `<div class="empty">Không có dự án phù hợp với bộ lọc.</div>`;
   paint(box);
@@ -97,21 +93,37 @@ function renderProjects() {
 
 function renderMyTasks() {
   const box = $("#myTasks");
-  const list = projects.flatMap((p) => (tasksBy[p.id] || [])
+  const today = todayISO(), week = addDays(today, 7);
+  const mine = projects.flatMap((p) => (tasksBy[p.id] || [])
     .filter((t) => t.assigneeUid === ME.uid && t.status !== "done")
     .map((t) => ({ ...t, project: p })))
     .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
-  $("#myTaskNum").textContent = list.length ? `${list.length} việc chưa xong` : "";
-  box.innerHTML = list.map((t) => {
-    const s = STATUS[t.status], pr = PRIORITY[t.priority] || PRIORITY.mid;
-    const late = isOverdue(t);
-    const soon = !late && t.due && t.due <= addDays(todayISO(), 2);
-    return `<a class="mt ${pr.cls}" href="project.html?id=${encodeURIComponent(t.project.id)}&task=${encodeURIComponent(t.id)}">
-      <div class="mt-main"><b>${esc(t.title)}</b><small>${icon("folder", "ic-xs")}${esc(t.project.name)}</small></div>
-      <div class="mt-side"><span class="pill ${s.pill}">${s.label}</span>
-      <small class="${late ? "late" : soon ? "soon" : ""}">${icon("calendar", "ic-xs")}${t.due ? fmtDate(t.due) : "Không hạn"}${late ? " · Quá hạn" : soon ? " · Sắp đến hạn" : ""}</small></div>
+  // Việc thành viên gửi lên, đang chờ chính mình (Trưởng nhóm) duyệt
+  const toApprove = projects.filter((p) => p.members[ME.uid] === "LEADER" && (p.status || "ACTIVE") === "ACTIVE")
+    .flatMap((p) => (tasksBy[p.id] || []).filter((t) => t.status === "review" && t.assigneeUid !== ME.uid).map((t) => ({ ...t, project: p })));
+  const late = mine.filter(isOverdue);
+  const soon = mine.filter((t) => !isOverdue(t) && t.due && t.due <= week);
+  const rest = mine.filter((t) => !late.includes(t) && !soon.includes(t));
+  $("#myTaskNum").textContent = mine.length ? `${mine.length} việc chưa xong` : "";
+  const row = (t, kind) => {
+    const s = STATUS[t.status];
+    const isLate = isOverdue(t);
+    const link = `project.html?id=${encodeURIComponent(t.project.id)}&task=${encodeURIComponent(t.id)}`;
+    return `<a class="todo ${kind}" href="${link}">
+      <div class="todo-main"><b>${esc(t.title)}</b><small>${icon("folder", "ic-xs")}${esc(t.project.name)}</small></div>
+      <div class="todo-side"><span class="pill ${s.pill}">${s.label}</span>
+      <small class="${isLate ? "late" : ""}">${icon("calendar", "ic-xs")}${t.due ? fmtDate(t.due) : "Không hạn"}</small></div>
+      ${kind === "approve" ? `<span class="todo-cta">Duyệt ${icon("chevron-right", "ic-xs")}</span>` : ""}
     </a>`;
-  }).join("") || `<div class="empty-state small">${icon("check-circle", "ic-lg")}<b>Không có việc nào đang chờ bạn</b><p>Việc được giao cho bạn sẽ hiện ở đây.</p></div>`;
+  };
+  const group = (id, title, cls, items, kind, hint) => items.length ? `<section class="todo-group ${cls}" id="${id}">
+      <h3>${title}<span class="gnum">${items.length}</span>${hint ? `<small>${hint}</small>` : ""}</h3>
+      ${items.map((t) => row(t, kind)).join("")}</section>` : "";
+  const html = group("grpLate", "Quá hạn", "g-late", late, "", "cần xử lý ngay") +
+    group("grpApprove", "Chờ bạn duyệt", "g-approve", toApprove, "approve", "thành viên đã gửi lên In Review") +
+    group("grpSoon", "Đến hạn trong 7 ngày", "g-soon", soon, "") +
+    group("grpRest", "Các việc khác", "g-rest", rest, "");
+  box.innerHTML = html || `<div class="empty-state small">${icon("check-circle", "ic-lg")}<b>Không có việc nào đang chờ bạn</b><p>Việc được giao cho bạn và việc cần bạn duyệt sẽ hiện ở đây.</p></div>`;
   paint(box);
 }
 
@@ -208,6 +220,13 @@ $("#projectForm").addEventListener("submit", async (e) => {
 });
 
 ["#projSearch", "#projRole", "#projStatus", "#projSort"].forEach((s) => $(s).addEventListener(s === "#projSearch" ? "input" : "change", renderProjects));
+function syncProjFilterUi() {
+  const n = ["#projRole", "#projStatus"].filter((x) => $(x).value !== "all").length + ($("#projSort").value !== "new" ? 1 : 0);
+  $("#projFilterNum").textContent = n; $("#projFilterNum").hidden = !n;
+  $("#btnProjFilter").classList.toggle("on", n > 0 || !$("#projFilters").hidden);
+}
+["#projRole", "#projStatus", "#projSort"].forEach((x) => $(x).addEventListener("change", syncProjFilterUi));
+$("#btnProjFilter").addEventListener("click", () => { $("#projFilters").hidden = !$("#projFilters").hidden; syncProjFilterUi(); });
 
 /* ---------- Khởi động ---------- */
 (async () => {

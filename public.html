@@ -47,12 +47,12 @@
         <button class="btn btn-ghost btn-sm" id="pvReport"><span class="ic ic-sm" data-icon="flag"></span>Báo cáo dự án</button>
       </div>
 
-      <section class="stats cols-5">
-        <div class="stat"><div class="stat-top"><span class="stat-label">Tổng công việc</span><span class="stat-icon"><span class="ic" data-icon="list"></span></span></div><div class="stat-value" id="vTotal">0</div></div>
-        <div class="stat"><div class="stat-top"><span class="stat-label">To-Do</span><span class="stat-icon"><span class="ic" data-icon="clock"></span></span></div><div class="stat-value" id="vTodo">0</div></div>
-        <div class="stat"><div class="stat-top"><span class="stat-label">Đang thực hiện</span><span class="stat-icon blue"><span class="ic" data-icon="kanban"></span></span></div><div class="stat-value" id="vDoing">0</div></div>
-        <div class="stat"><div class="stat-top"><span class="stat-label">Chờ duyệt</span><span class="stat-icon amber"><span class="ic" data-icon="shield-check"></span></span></div><div class="stat-value" id="vReview">0</div></div>
-        <div class="stat featured"><div class="stat-top"><span class="stat-label">Tiến độ</span><span class="stat-icon"><span class="ic" data-icon="chart"></span></span></div><div class="stat-value" id="vPct">0%</div><div class="progress thin"><span id="vBar" style="width:0%"></span></div><div class="stat-trend" id="vDone"></div></div>
+      <section class="stat-strip">
+        <div class="stat"><span class="ss-label">Tổng công việc</span><b id="vTotal">0</b></div>
+        <div class="stat"><span class="ss-label">To-Do</span><b id="vTodo">0</b></div>
+        <div class="stat"><span class="ss-label">Đang thực hiện</span><b id="vDoing">0</b></div>
+        <div class="stat"><span class="ss-label">Chờ duyệt</span><b id="vReview">0</b></div>
+        <div class="stat ss-progress"><span class="ss-label">Tiến độ</span><div class="ss-bar"><div class="progress"><span id="vBar" style="width:0%"></span></div><b id="vPct">0%</b></div><small id="vDone"></small></div>
       </section>
 
       <section class="pv-stack">

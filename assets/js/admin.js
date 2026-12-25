@@ -222,6 +222,7 @@ function renderMod() {
   $("#fOpen").textContent = open.length; $("#fAppeal").textContent = appeals.length; $("#fDone").textContent = done.length;
   const badge = open.length + appeals.length;
   $("#modCount").textContent = badge; $("#modCount").hidden = !badge;
+  $("#btnModQueue").hidden = !badge; $("#modQueueNum").textContent = badge;
   $$("#modFilter .chip").forEach((c) => c.classList.toggle("active", c.dataset.f === modFilter));
   const box = $("#modList");
   if (modFilter === "open") {
@@ -495,3 +496,5 @@ document.addEventListener("click", (e) => {
   watchReports((l) => { reports = l; renderMod(); }, err);
   watchAllWarnings((l) => { warnings = l; renderMod(); }, err);
 })();
+
+$("#btnModQueue").addEventListener("click", () => document.querySelector('.tab[data-tab="aModTab"]').click());
